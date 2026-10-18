@@ -149,7 +149,7 @@ The Super Application guarantees that existing source repositories remain comple
 | `PORT` | Listening port for the application | `5080` |
 | `HOST` | Bind address (`0.0.0.0` for all interfaces) | `0.0.0.0` |
 | `SECRET_KEY` | Cryptographic session signing key | Set strong secret in production |
-| `DATABASE_URL` | PostgreSQL, Turso, or SQLite URI | `sqlite:///instance/daiva_anughara.db` |
+| `DATABASE_URL` | Turso Cloud Database URI | `sqlite+libsql://daivanugraha-dynamo1933.aws-ap-south-1.turso.io` (Turso Cloud only) |
 | `FLASK_ENV` | Environment mode (`production` / `development`) | `production` |
 | `BASE_URL` | Target base URL for test suites | `http://127.0.0.1:5080` |
 

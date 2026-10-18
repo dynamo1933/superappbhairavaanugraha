@@ -128,78 +128,84 @@ app.config['REMEMBER_COOKIE_NAME'] = 'remember_token'
 from werkzeug.middleware.proxy_fix import ProxyFix
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-# Database URI configuration with Turso / PostgreSQL / local SQLite fallbacks
-db_url = os.getenv('DATABASE_URL') or os.getenv('SQLALCHEMY_DATABASE_URI')
+# ==============================================================================
+# DATABASE CONFIGURATION (STRICT TURSO CLOUD POLICY)
+# Local SQLite is completely disabled. All environments (Dev, Test, Prod, Vercel)
+# must communicate exclusively with the Turso cloud database.
+# ==============================================================================
+DEFAULT_TURSO_DATABASE_URL = "sqlite+libsql://daivanugraha-dynamo1933.aws-ap-south-1.turso.io"
+DEFAULT_TURSO_AUTH_TOKEN = (
+    "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9."
+    "eyJhIjoicnciLCJpYXQiOjE3ODM3MDkwNTcsImlkIjoiMDE5ZjRkNTQtZTAwMS03OWIzLTg1YTgtYzYzODhkNzU5MjRkIiwia2lkIjoiU3FmUWRuTTltd05Obm9FdTNCbEF3MWctUmk4ZnpVd2dZM2dYZzhlUjVUZyIsInJpZCI6ImVmZTdkMzlhLTAyNjQtNDUwMy1hOGM1LWI2ZWY4YmNiYzZiNCJ9."
+    "nEuEh3uEJsfdRQ43r5o5gHU1dvLoP4HIffq20trhGAC5ymjTbZSGnC9RY9quvTVAaydI3hT4fJhW8d9_XmZxBA"
+)
+
+# Load native Turso / LibSQL cloud driver
+try:
+    import turso_driver
+    print("[+] Turso / LibSQL cloud database driver loaded successfully.", file=sys.stderr)
+except Exception as e:
+    raise RuntimeError(
+        f"FATAL: Failed to load native Turso cloud driver: {e}. "
+        f"Local database fallback is strictly disabled."
+    ) from e
+
+db_url = (
+    os.getenv('DATABASE_URL') or 
+    os.getenv('SQLALCHEMY_DATABASE_URI') or 
+    os.getenv('TURSO_DATABASE_URL') or 
+    DEFAULT_TURSO_DATABASE_URL
+)
 if db_url:
     db_url = db_url.strip().replace("\n", "").replace("\r", "")
 
-if db_url and db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgres://", "postgresql://", 1)
-
-if db_url and db_url.startswith("libsql://"):
+# Normalize scheme to sqlite+libsql
+if db_url.startswith("libsql://"):
     db_url = db_url.replace("libsql://", "sqlite+libsql://", 1)
+elif db_url.startswith("https://"):
+    db_url = db_url.replace("https://", "sqlite+libsql://", 1)
 
-if db_url and "sqlite+libsql://" in db_url and "?" in db_url:
+# STRICT ENFORCEMENT: Reject any local SQLite path
+if "sqlite:///" in db_url and not db_url.startswith("sqlite+libsql://"):
+    print(
+        f"[!] WARNING: Local SQLite database URI ({db_url}) is strictly forbidden. "
+        f"Enforcing Turso cloud connection.",
+        file=sys.stderr
+    )
+    db_url = DEFAULT_TURSO_DATABASE_URL
+
+# Ensure proper trailing slash before parameters
+if "sqlite+libsql://" in db_url and "?" in db_url:
     parts = db_url.split("?", 1)
     if not parts[0].endswith("/"):
         db_url = f"{parts[0]}/?{parts[1]}"
+elif db_url.startswith("sqlite+libsql://") and not db_url.endswith("/"):
+    db_url = f"{db_url}/"
 
-# Load native Turso / LibSQL cloud driver if using sqlite+libsql://
-if db_url and db_url.startswith("sqlite+libsql://"):
-    try:
-        import turso_driver
-        print("[+] Turso / LibSQL cloud database driver loaded successfully.", file=sys.stderr)
-    except Exception as e:
-        print(f"[*] Note: Could not load 'turso_driver' ({e}). Using local SQLite database.", file=sys.stderr)
-        db_url = None
+# Extract or resolve auth token
+import urllib.parse as urlparse
+turso_auth_token = os.getenv('TURSO_AUTH_TOKEN')
+try:
+    parsed_url = urlparse.urlparse(db_url)
+    query_params = urlparse.parse_qs(parsed_url.query)
+    if 'authToken' in query_params and query_params['authToken']:
+        turso_auth_token = query_params['authToken'][0]
+    clean_url = f"{parsed_url.scheme}://{parsed_url.netloc}{parsed_url.path or '/'}"
+    if not clean_url.endswith('/'):
+        clean_url += '/'
+    clean_url += "?secure=true"
+    db_url = clean_url
+except Exception as e:
+    print(f"[*] Note parsing Turso URI: {e}", file=sys.stderr)
 
-if IS_VERCEL:
-    local_db_path = os.path.join('/tmp', 'daiva_anughara.db')
-    bundled_db = os.path.join(BASE_DIR, 'instance', 'daiva_anughara.db')
-    if os.path.exists(bundled_db) and not os.path.exists(local_db_path):
-        try:
-            import shutil
-            shutil.copy2(bundled_db, local_db_path)
-            print("[*] Seeded database copied to /tmp/daiva_anughara.db", file=sys.stderr)
-        except Exception as e:
-            print(f"[*] Could not copy seeded database: {e}", file=sys.stderr)
-else:
-    local_db_path = os.path.join(instance_dir, 'daiva_anughara.db').replace('\\', '/')
+if not turso_auth_token:
+    turso_auth_token = DEFAULT_TURSO_AUTH_TOKEN
 
-app.config['SQLALCHEMY_DATABASE_URI'] = db_url or f"sqlite:///{local_db_path}"
-
-# Engine options configuration
-db_uri = app.config['SQLALCHEMY_DATABASE_URI']
-if db_uri.startswith('postgresql'):
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        'pool_pre_ping': True,
-        'pool_recycle': 3600,
-        'pool_size': 5,
-        'max_overflow': 10,
-        'connect_args': {
-            'connect_timeout': 10,
-            'options': '-c statement_timeout=30000'
-        }
-    }
-elif db_uri.startswith('sqlite+libsql'):
-    import urllib.parse as urlparse
-    auth_token = None
-    try:
-        parsed_url = urlparse.urlparse(db_uri)
-        query_params = urlparse.parse_qs(parsed_url.query)
-        if 'authToken' in query_params:
-            auth_token = query_params['authToken'][0]
-            clean_url = f"{parsed_url.scheme}://{parsed_url.netloc}{parsed_url.path}?secure=true"
-            app.config['SQLALCHEMY_DATABASE_URI'] = clean_url
-    except Exception as e:
-        print(f"Warning parsing Turso URI: {e}")
-    if not auth_token:
-        auth_token = os.getenv('TURSO_AUTH_TOKEN')
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        'connect_args': {'auth_token': auth_token}
-    }
-else:
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {}
+app.config['SQLALCHEMY_DATABASE_URI'] = db_url
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'connect_args': {'auth_token': turso_auth_token}
+}
+print(f"[+] Active Database: Turso Cloud ({urlparse.urlparse(db_url).netloc})", file=sys.stderr)
 
 # ==============================================================================
 # MODELS, FORMS, EXTENSIONS & BLUEPRINTS

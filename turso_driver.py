@@ -4,6 +4,7 @@ Provides a high-performance PEP 249 DB-API 2.0 interface using HTTP / Hrana v2 p
 Enables transparent, robust connections to Turso cloud databases on all platforms and Python versions.
 """
 
+import os
 import sys
 import base64
 import datetime
@@ -278,11 +279,14 @@ class SQLiteDialect_libsql(SQLiteDialect_pysqlite):
 
     def create_connect_args(self, url):
         query = dict(url.query)
-        auth_token = query.get("authToken") or url.password
+        auth_token = query.get("authToken") or url.password or os.getenv("TURSO_AUTH_TOKEN")
         clean_url = f"https://{url.host}"
         if url.port:
             clean_url += f":{url.port}"
-        return ([clean_url], {"auth_token": auth_token})
+        connect_kwargs = {}
+        if auth_token:
+            connect_kwargs["auth_token"] = auth_token
+        return ([clean_url], connect_kwargs)
 
 # Register dialect with SQLAlchemy
 registry.register("sqlite.libsql", "turso_driver", "SQLiteDialect_libsql")

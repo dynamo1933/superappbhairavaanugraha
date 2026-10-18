@@ -14,7 +14,13 @@ ENV/
 raw_bhairavaanugraha.html
 full_site_scrape.json
 scraped_images.json
-# Database Runtime Journals
+# Database Files & Runtime Journals (Turso Cloud only - local SQLite forbidden)
+*.db
+*.sqlite
+*.sqlite3
+instance/*.db
+*.bak
+instance/*.bak
 *.db-journal
 *.db-wal
 *.db-shm
