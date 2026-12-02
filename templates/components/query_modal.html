@@ -53,6 +53,33 @@
             </div>
           </div>
 
+          <!-- Contextual Charana & Mandala Selection -->
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+            <div class="query-form-group" style="margin-bottom:0;">
+              <label for="query-charana-select" class="query-form-label" style="font-size:12px;">Charana Context (Optional)</label>
+              <select id="query-charana-select" style="width:100%; background:rgba(10,6,3,0.85); color:#fdfaf2; border:1px solid rgba(212,166,74,0.3); border-radius:8px; padding:8px 10px; font-size:13px;">
+                <option value="">General Spiritual Query</option>
+                <option value="purva">Purva Charan</option>
+                <option value="pratham">Pratham Charana Diksha</option>
+                <option value="rudraksha_8">8 Mukhi Rudraksha</option>
+                <option value="rudraksha_11">11 Mukhi Rudraksha</option>
+                <option value="dutiya">Dutiya Charana</option>
+                <option value="rudraksha_14">14 Mukhi Rudraksha</option>
+                <option value="tritiya">Tritiya Charana</option>
+              </select>
+            </div>
+            <div class="query-form-group" style="margin-bottom:0;">
+              <label for="query-mandala-select" class="query-form-label" style="font-size:12px;">Mandala Number</label>
+              <select id="query-mandala-select" style="width:100%; background:rgba(10,6,3,0.85); color:#fdfaf2; border:1px solid rgba(212,166,74,0.3); border-radius:8px; padding:8px 10px; font-size:13px;">
+                <option value="">Any / N/A</option>
+                <option value="1">Mandala 1</option>
+                <option value="2">Mandala 2</option>
+                <option value="3">Mandala 3</option>
+                <option value="4">Mandala 4</option>
+              </select>
+            </div>
+          </div>
+
           <!-- Question Input Area -->
           <div class="query-form-group">
             <label for="query-input-text" class="query-form-label">
@@ -952,14 +979,35 @@
 
   async function loadQueriesAndAnswers() {
     try {
-      const res = await fetch('/api/chat/history');
-      if (!res.ok) return;
-      const data = await res.json();
-      const messages = Array.isArray(data) ? data : (data.messages || []);
+      const [chatRes, sqRes] = await Promise.all([
+        fetch('/api/chat/history'),
+        fetch('/api/sadhana/queries')
+      ]);
+      const chatData = chatRes.ok ? await chatRes.json() : { messages: [] };
+      const sqData = sqRes.ok ? await sqRes.json() : { queries: [] };
+
+      const messages = Array.isArray(chatData) ? chatData : (chatData.messages || []);
+      const sadhanaQueries = Array.isArray(sqData.queries) ? sqData.queries : [];
 
       if (!qaStream) return;
 
-      const pairs = pairQuestionsAndAnswers(messages);
+      const pairs = [];
+      sadhanaQueries.forEach(sq => {
+        const ctxLabel = sq.charana
+          ? `${sq.charana.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}${sq.mandala_number ? ' · Mandala ' + sq.mandala_number : ''}`
+          : 'Spiritual Query';
+        pairs.push({
+          questionId: sq.id,
+          contextLabel: ctxLabel,
+          question: sq.question || '',
+          questionTime: sq.created_at || '',
+          answers: sq.admin_reply ? [{ answerId: sq.id, answer: sq.admin_reply, answerTime: sq.answered_at || '' }] : [],
+          isAnswered: sq.status === 'answered' && Boolean(sq.admin_reply)
+        });
+      });
+
+      const chatPairs = pairQuestionsAndAnswers(messages);
+      chatPairs.forEach(cp => pairs.push(cp));
 
       if (historyCountPill) {
         historyCountPill.textContent = `${pairs.length} ${pairs.length === 1 ? 'Query' : 'Queries'}`;
@@ -980,6 +1028,9 @@
         const queryNum = pairs.length - idx;
         const qTime = escapeHtml(pair.questionTime || '');
         const qText = escapeHtml(pair.question || '');
+        const ctxTagHtml = pair.contextLabel
+          ? `<span style="background:rgba(212,166,74,0.16); color:#f0d48a; padding:2px 8px; border-radius:999px; font-size:11px; border:1px solid rgba(212,166,74,0.3);">${escapeHtml(pair.contextLabel)}</span>`
+          : '';
 
         let statusHtml = '';
         if (pair.isAnswered) {
@@ -1014,12 +1065,12 @@
           `;
         }
 
-        // Card HTML (Question displayed cleanly with answer)
         if (pair.question) {
           card.innerHTML = `
             <div class="qa-card-header">
               <div class="qa-header-meta">
                 <span class="qa-number-tag">#${queryNum}</span>
+                ${ctxTagHtml}
                 <span>•</span>
                 <span class="qa-date-txt"><i class="far fa-clock"></i> ${qTime}</span>
               </div>
@@ -1035,7 +1086,6 @@
             ${answerSectionHtml}
           `;
         } else {
-          // Announcement / Broadcast
           card.innerHTML = `
             <div class="qa-card-header">
               <div class="qa-header-meta">
@@ -1063,26 +1113,33 @@
       return;
     }
 
+    const charanaSel = document.getElementById('query-charana-select');
+    const mandalaSel = document.getElementById('query-mandala-select');
+    const charanaVal = charanaSel ? charanaSel.value : '';
+    const mandalaVal = mandalaSel && mandalaSel.value ? parseInt(mandalaSel.value, 10) : null;
+
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
 
     try {
       const csrf = getCsrfToken();
-      const res = await fetch('/api/chat/send', {
+      const res = await fetch('/api/sadhana/queries', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-CSRFToken': csrf
         },
-        body: JSON.stringify({ message: text })
+        body: JSON.stringify({
+          question: text,
+          charana: charanaVal || null,
+          mandala_number: mandalaVal
+        })
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
         textInput.value = '';
         if (charCount) charCount.textContent = '0 / 2000';
-        
-        // Switch seamlessly to My Queries & Answers to view the submitted question
         switchTab('history');
       } else {
         alert('Could not submit query: ' + (data.error || 'Server error'));
@@ -1095,25 +1152,32 @@
     }
   }
 
-  function openQueryModal() {
+  function openQueryModal(prefillCharana, prefillMandala) {
     if (!modal) return;
     isOpen = true;
     modal.style.display = 'flex';
     void modal.offsetWidth;
     modal.classList.add('is-open');
 
-    // Default to submit tab unless they have unread messages or actively chose history
+    const charanaSel = document.getElementById('query-charana-select');
+    const mandalaSel = document.getElementById('query-mandala-select');
+    if (charanaSel && prefillCharana) charanaSel.value = prefillCharana;
+    if (mandalaSel && prefillMandala) mandalaSel.value = String(prefillMandala);
+
     checkUnreadCount();
     loadQueriesAndAnswers();
 
-    // If there are unread answers, switch to history tab automatically
     const unread = parseInt(document.getElementById('header-query-badge')?.textContent || '0', 10);
-    if (unread > 0) {
+    if (unread > 0 && !prefillCharana) {
       switchTab('history');
     } else {
       switchTab('submit');
     }
   }
+
+  window.openQueryModalWithContext = function(charana, mandalaNumber) {
+    openQueryModal(charana, mandalaNumber);
+  };
 
   function closeQueryModal() {
     if (!modal) return;

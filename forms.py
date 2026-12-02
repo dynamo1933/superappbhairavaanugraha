@@ -1,6 +1,6 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
-from wtforms import StringField, PasswordField, BooleanField, SelectField, TextAreaField, RadioField, DateField
+from wtforms import StringField, PasswordField, BooleanField, SelectField, TextAreaField, RadioField, DateField, HiddenField, IntegerField
 from wtforms.validators import DataRequired, Email, Length, EqualTo, ValidationError, Optional
 from datetime import datetime
 
@@ -266,7 +266,9 @@ class DonationSearchForm(FlaskForm):
     date_to = StringField('To Date')
 
 class MandalaSadhanaRegistrationForm(FlaskForm):
-    """Form for Mandala Sadhana registration"""
+    """Form for Mandala Sadhana registration / vows"""
+    charana = HiddenField('Charana', default='purva')
+    mandala_number = HiddenField('Mandala Number', default='1')
     email = StringField('Email', validators=[DataRequired(), Email()])
     full_name = StringField('Full Name & Geo Location', validators=[DataRequired(), Length(max=200)])
     mandala_48_commitment = RadioField(
@@ -292,6 +294,7 @@ class MandalaSadhanaRegistrationForm(FlaskForm):
         choices=[
             ('', 'Choose'),
             ('Aṣṭamī Sādhana', 'Aṣṭamī Sādhana (Sacred observance on Krishna Paksha Aṣṭamī)'),
+            ('Purva Charaṇa', 'Purva Charaṇa (Foundational Purva Charana Mandala)'),
             ('Prathama Charaṇa', 'Prathama Charaṇa (First foundational cycle of Sādhana)'),
             ('Dvitīya Charaṇa', 'Dvitīya Charaṇa (Second deepening cycle of discipline and devotion)'),
             ('Tṛtīya Charaṇa', 'Tṛtīya Charaṇa (Third, the offering of self in full surrender)'),
@@ -300,6 +303,23 @@ class MandalaSadhanaRegistrationForm(FlaskForm):
         validators=[DataRequired()]
     )
     send_copy = BooleanField('Send me a copy of my responses.')
+
+
+class SadhanaJournalForm(FlaskForm):
+    """Form for Sadhaka spiritual journey journal entries"""
+    charana = SelectField('Charana', choices=[
+        ('purva', 'Purva Charan'),
+        ('pratham', 'Pratham Charana Diksha'),
+        ('rudraksha_8', '8 Mukhi Rudraksha Diksha'),
+        ('rudraksha_11', '11 Mukhi Rudraksha Diksha'),
+        ('dutiya', 'Dutiya Charana'),
+        ('rudraksha_14', '14 Mukhi Rudraksha Diksha'),
+        ('tritiya', 'Tritiya Charana')
+    ], validators=[Optional()])
+    mandala_number = IntegerField('Mandala Number', validators=[Optional()])
+    entry_date = DateField('Entry Date', validators=[DataRequired()], default=lambda: datetime.utcnow().date())
+    title = StringField('Journal Title', validators=[DataRequired(), Length(min=3, max=200)], filters=[strip_filter])
+    content = TextAreaField('Reflection / Experience', validators=[DataRequired(), Length(min=5, max=5000)], filters=[strip_filter])
 
 class MandalaSadhanaSearchForm(FlaskForm):
     """Form for searching Mandala Sadhana registrations"""

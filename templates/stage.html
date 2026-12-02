@@ -1092,12 +1092,140 @@
     {% endif %}
 
     {% else %}
-    <!-- Placeholder -->
+    <!-- Charana Sadhana Paddhati Content Card -->
     <div class="stage-card">
-        <div class="placeholder-box">
-            <div class="icon">📚</div>
-            <h3>Content Coming Soon</h3>
-            <p>Sacred teachings and materials for this stage will be added soon.</p>
+        <div class="doc-header">
+            <div class="doc-icon">{{ stage_data.icon or paddhati_meta.icon or 'ॐ' }}</div>
+            <h3 class="doc-title">{{ stage_data.name }} — Sādhana Paddhati</h3>
+            <p class="doc-subtitle">{{ stage_data.description or paddhati_meta.summary }}</p>
+        </div>
+        <div class="stage-card-body">
+            {% if paddhati_meta %}
+            <div class="mantra-box" style="text-align:center;">
+                <div class="mantra-title">Sacred Mantra Focus</div>
+                <div class="mantra-sanskrit">{{ paddhati_meta.mantra }}</div>
+            </div>
+            <div class="nyasa-section">
+                <div class="nyasa-section-title">Practice Guidelines · {{ paddhati_meta.title }}</div>
+                <ul class="nyasa-list">
+                    {% for g in paddhati_meta.guidelines %}
+                    <li>{{ g }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if charana_sub and charana_sub.subsequent_paddhati_details %}
+            <div class="visualization-box" style="margin-top:20px;">
+                <div class="visualization-title">Guruji's Communicated Sadhana Instructions</div>
+                <div class="visualization-text">{{ charana_sub.subsequent_paddhati_details }}</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if mandala_ctx %}
+    <!-- Mandala Journey Controls (Vow, 48-Day Completion, Reinitiation, Query) -->
+    <div class="stage-card" id="mandala-journey-controls">
+        <div class="doc-header">
+            <h3 class="doc-title" style="font-size:1.25rem;">Mandala Progress &amp; Journey Actions</h3>
+            <p class="doc-subtitle">
+                {{ paddhati_meta.title if paddhati_meta else charana_key }} · Mandala {{ mandala_number }}
+                {% if mandala_ctx.attempt_number %} · Attempt #{{ mandala_ctx.attempt_number }}{% endif %}
+            </p>
+        </div>
+        <div class="stage-card-body">
+            <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin-bottom:18px;">
+                <div>
+                    <div style="font-size:0.85rem; color:var(--stage-paper-dim);">48-Day Discipline Progress</div>
+                    <div style="font-size:1.15rem; font-weight:700; color:var(--stage-gold-bright);">
+                        {% if mandala_ctx.is_completed %}
+                            Completed ✓
+                        {% else %}
+                            Day {{ mandala_ctx.days_elapsed }} of {{ mandala_ctx.duration_days or 48 }} ({{ mandala_ctx.days_remaining }} days remaining)
+                        {% endif %}
+                    </div>
+                </div>
+                <div>
+                    {% if mandala_ctx.vow_taken %}
+                        <span style="padding:6px 14px; border-radius:999px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.45); color:#6ee7b7; font-size:0.85rem; font-weight:600;">
+                            <i class="fas fa-scroll"></i> Mandala Vow Sealed ✓
+                        </span>
+                    {% else %}
+                        <a href="/mandala-sadhana?charana={{ charana_key }}&mandala={{ mandala_number }}" class="btn-external" style="padding:9px 18px; font-size:0.88rem;">
+                            <i class="fas fa-scroll"></i> Take Mandala Vow
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                {% if not mandala_ctx.is_completed %}
+                    {% if mandala_ctx.can_submit_completion %}
+                    <button type="button" class="btn-external" onclick="openStageCompleteModal()">
+                        <i class="fas fa-check-circle"></i> Submit Mandala Completion &amp; Experience
+                    </button>
+                    {% else %}
+                    <button type="button" class="btn-back" disabled style="opacity:0.6; cursor:not-allowed;" title="Completion available after {{ mandala_ctx.duration_days or 48 }} days">
+                        <i class="fas fa-lock"></i> Complete Available After Day {{ mandala_ctx.duration_days or 48 }} ({{ mandala_ctx.days_remaining }}d left)
+                    </button>
+                    {% endif %}
+                    <button type="button" class="btn-back" style="border-color:rgba(245,158,11,0.5); color:#fcd34d;" onclick="openStageReinitiateModal()">
+                        <i class="fas fa-rotate-right"></i> Reinitiate Mandala
+                    </button>
+                {% endif %}
+                <button type="button" class="btn-back" onclick="if(window.openQueryModalWithContext){openQueryModalWithContext('{{ charana_key }}', {{ mandala_number }});}">
+                    <i class="fas fa-feather-pointed"></i> Raise Query for This Mandala
+                </button>
+            </div>
+
+            {% if mandala_incomplete_logs %}
+            <div class="nyasa-section" style="margin-top:20px;">
+                <div class="nyasa-section-title">Incomplete Mandala Logs ({{ mandala_incomplete_logs|length }})</div>
+                <ul class="nyasa-list">
+                    {% for log in mandala_incomplete_logs %}
+                    <li>
+                        <strong>Attempt #{{ log.attempt_number }}</strong> ({{ log.started_at }} → {{ log.ended_at or 'Ended' }}): {{ log.incomplete_reason or 'Reinitiated' }}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Stage Completion & Experience Modal -->
+    <div id="stageCompleteModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+        <div class="stage-card" style="max-width:520px; width:100%; margin:0;">
+            <div class="doc-header" style="padding:18px 20px;">
+                <h3 class="doc-title" style="font-size:1.2rem;">Submit Mandala {{ mandala_number }} Completion</h3>
+                <p class="doc-subtitle">Share your Mandala experience before sealing completion</p>
+            </div>
+            <div class="stage-card-body">
+                <textarea id="stageExperienceInput" rows="4" placeholder="Share your inner experiences, realizations, or discipline notes from this Mandala (optional)..." style="width:100%; background:rgba(10,8,14,0.9); color:#fdfaf2; border:1px solid var(--stage-border); border-radius:10px; padding:12px; box-sizing:border-box;"></textarea>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-back" onclick="document.getElementById('stageCompleteModal').style.display='none'">Cancel</button>
+                    <button type="button" class="btn-external" onclick="submitStageMandalaComplete()">Confirm Completion</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stage Reinitiate Modal -->
+    <div id="stageReinitiateModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+        <div class="stage-card" style="max-width:520px; width:100%; margin:0;">
+            <div class="doc-header" style="padding:18px 20px;">
+                <h3 class="doc-title" style="font-size:1.2rem;">Reinitiate Mandala {{ mandala_number }}</h3>
+                <p class="doc-subtitle">Current attempt will be logged as incomplete and a fresh cycle will begin</p>
+            </div>
+            <div class="stage-card-body">
+                <textarea id="stageReinitiateReasonInput" rows="3" placeholder="Briefly note why you are reinitiating this Mandala..." style="width:100%; background:rgba(10,8,14,0.9); color:#fdfaf2; border:1px solid var(--stage-border); border-radius:10px; padding:12px; box-sizing:border-box;"></textarea>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-back" onclick="document.getElementById('stageReinitiateModal').style.display='none'">Cancel</button>
+                    <button type="button" class="btn-external" onclick="submitStageMandalaReinitiate()">Log Incomplete &amp; Reinitiate</button>
+                </div>
+            </div>
         </div>
     </div>
     {% endif %}
@@ -1111,13 +1239,48 @@
     </div>
 
 </div>
-<!-- Chat Widget -->
+{% if current_user.is_authenticated and current_user.is_admin() %}
 {% include 'components/chat_widget.html' %}
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
+{% if current_user.is_authenticated and current_user.is_admin() %}
 <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endif %}
 <script>
+function openStageCompleteModal() {
+    const el = document.getElementById('stageCompleteModal');
+    if (el) el.style.display = 'flex';
+}
+function openStageReinitiateModal() {
+    const el = document.getElementById('stageReinitiateModal');
+    if (el) el.style.display = 'flex';
+}
+function submitStageMandalaComplete() {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const exp = document.getElementById('stageExperienceInput')?.value || '';
+    fetch('/api/sadhana/mandala/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ charana: '{{ charana_key or "purva" }}', mandala_number: {{ mandala_number or 1 }}, experience_text: exp })
+    }).then(r => r.json()).then(d => {
+        if (d.success) { alert(d.message); window.location.reload(); }
+        else { alert(d.error || 'Could not complete Mandala.'); }
+    }).catch(() => alert('Network error.'));
+}
+function submitStageMandalaReinitiate() {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const reason = document.getElementById('stageReinitiateReasonInput')?.value || '';
+    fetch('/api/sadhana/mandala/reinitiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ charana: '{{ charana_key or "purva" }}', mandala_number: {{ mandala_number or 1 }}, reason: reason })
+    }).then(r => r.json()).then(d => {
+        if (d.success) { alert(d.message); window.location.reload(); }
+        else { alert(d.error || 'Could not reinitiate Mandala.'); }
+    }).catch(() => alert('Network error.'));
+}
 // Smooth scroll/fade-in animations for cards and steps
 document.addEventListener('DOMContentLoaded', function() {
     const cards = document.querySelectorAll('.step-card, .guarded-secret-box');

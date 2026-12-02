@@ -112,6 +112,8 @@ app.config['UPLOAD_FOLDER'] = uploads_dir
 app.config['MAX_CONTENT_LENGTH'] = int(os.getenv('MAX_CONTENT_LENGTH', 16 * 1024 * 1024))
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['WTF_CSRF_TIME_LIMIT'] = int(os.getenv('WTF_CSRF_TIME_LIMIT', 3600 * 24 * 7))  # 7-day CSRF validity
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+app.jinja_env.auto_reload = True
 
 # Production Security, Session, and Remember Cookie settings
 from datetime import timedelta
@@ -217,9 +219,18 @@ print(f"[+] Active Database: Turso Cloud ({urlparse.urlparse(db_url).netloc})", 
 # ==============================================================================
 from models import (
     db, User, DonationPurpose, OfflineDonation, MandalaSadhanaRegistration,
-    StageAccessRequest, ChatMessage, PasswordResetRequest
+    StageAccessRequest, ChatMessage, PasswordResetRequest, UserCustomMandala,
+    MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification
 )
-from auth import auth, forgot_password
+from notifications import (
+    notify_admins_charana_submitted, notify_admins_sadhana_query,
+    notify_sadhaka_charana_decision, notify_sadhaka_query_reply,
+    send_email_placeholder
+)
+from auth import (
+    auth, forgot_password,
+    admin_add_mandala, admin_toggle_mandala, admin_complete_mandala, admin_delete_mandala
+)
 from forms import (
     DonationPurposeForm, OfflineDonationForm, DonationSearchForm,
     MandalaSadhanaRegistrationForm, MandalaSadhanaSearchForm
@@ -229,6 +240,10 @@ from google_sheets import get_sheets_manager
 db.init_app(app)
 csrf = CSRFProtect(app)
 csrf.exempt(forgot_password)
+csrf.exempt(admin_add_mandala)
+csrf.exempt(admin_toggle_mandala)
+csrf.exempt(admin_complete_mandala)
+csrf.exempt(admin_delete_mandala)
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'auth.login'
@@ -236,6 +251,12 @@ login_manager.login_message = 'Please log in to access this sacred portal.'
 login_manager.login_message_category = 'info'
 
 app.register_blueprint(auth, url_prefix='/auth')
+
+# Convenient alias routes for admin custom mandala management
+app.add_url_rule('/admin/user/<int:user_id>/add-mandala', endpoint='admin_add_mandala_alias', view_func=admin_add_mandala, methods=['POST'])
+app.add_url_rule('/admin/user/<int:user_id>/toggle-mandala', endpoint='admin_toggle_mandala_alias', view_func=admin_toggle_mandala, methods=['POST'])
+app.add_url_rule('/admin/user/<int:user_id>/complete-mandala', endpoint='admin_complete_mandala_alias', view_func=admin_complete_mandala, methods=['POST'])
+app.add_url_rule('/admin/user/<int:user_id>/delete-mandala/<int:mandala_id>', endpoint='admin_delete_mandala_alias', view_func=admin_delete_mandala, methods=['POST'])
 
 def initialize_database():
     """Ensure database schema is created and create default admin user if not present"""
@@ -262,6 +283,20 @@ def initialize_database():
                             conn.execute(db.text("ALTER TABLE user ADD COLUMN state VARCHAR(100)"))
                         if 'country' not in existing_cols:
                             conn.execute(db.text("ALTER TABLE user ADD COLUMN country VARCHAR(100) DEFAULT 'India'"))
+                        if 'approval_notes' not in existing_cols:
+                            conn.execute(db.text("ALTER TABLE user ADD COLUMN approval_notes TEXT"))
+                        conn.commit()
+                if 'mandala_sadhana_registration' in inspector.get_table_names():
+                    msr_cols = [c['name'] for c in inspector.get_columns('mandala_sadhana_registration')]
+                    with db.engine.connect() as conn:
+                        if 'user_id' not in msr_cols:
+                            conn.execute(db.text("ALTER TABLE mandala_sadhana_registration ADD COLUMN user_id INTEGER"))
+                        if 'charana' not in msr_cols:
+                            conn.execute(db.text("ALTER TABLE mandala_sadhana_registration ADD COLUMN charana VARCHAR(50)"))
+                        if 'mandala_number' not in msr_cols:
+                            conn.execute(db.text("ALTER TABLE mandala_sadhana_registration ADD COLUMN mandala_number INTEGER"))
+                        if 'status' not in msr_cols:
+                            conn.execute(db.text("ALTER TABLE mandala_sadhana_registration ADD COLUMN status VARCHAR(20) DEFAULT 'active'"))
                         conn.commit()
             except Exception as schema_err:
                 print(f"[-] Schema column migration notice: {schema_err}", file=sys.stderr)
@@ -351,6 +386,10 @@ def inject_admin_notifications():
     pending_requests = 0
     unread_user_chat = 0
     pending_password_resets = 0
+    pending_charana_submissions = 0
+    unread_sadhana_queries = 0
+    unread_admin_notifications = 0
+    unread_user_notifications = 0
     if current_user.is_authenticated:
         try:
             if current_user.is_admin():
@@ -358,8 +397,14 @@ def inject_admin_notifications():
                 pending_users = User.query.filter_by(is_approved=False, is_active=True, role='user').count()
                 pending_requests = StageAccessRequest.query.filter_by(status='pending').count()
                 pending_password_resets = PasswordResetRequest.query.filter_by(status='pending').count()
+                pending_charana_submissions = CharanaSubmission.query.filter_by(status='pending').count()
+                unread_sadhana_queries = SadhanaQuery.query.filter_by(is_read_by_admin=False).count()
+                unread_admin_notifications = AppNotification.query.filter_by(recipient_role='admin', is_read=False).count()
             else:
                 unread_user_chat = ChatMessage.query.filter_by(recipient_id=current_user.id, is_admin_message=True, is_read=False).count()
+                unread_user_notifications = AppNotification.query.filter_by(
+                    recipient_role='user', recipient_id=current_user.id, is_read=False
+                ).count()
         except Exception:
             pass
     return dict(
@@ -367,7 +412,11 @@ def inject_admin_notifications():
         unread_user_chat_count=unread_user_chat,
         pending_users_count=pending_users,
         pending_stage_requests=pending_requests,
-        pending_password_resets_count=pending_password_resets
+        pending_password_resets_count=pending_password_resets,
+        pending_charana_submissions_count=pending_charana_submissions,
+        unread_sadhana_queries_count=unread_sadhana_queries,
+        unread_admin_notifications_count=unread_admin_notifications,
+        unread_user_notifications_count=unread_user_notifications,
     )
 
 # ==============================================================================
@@ -523,49 +572,412 @@ def bhairav_loka_page():
     """Redirect deprecated Bhairav Loka route to Sādhana Paddhati"""
     return redirect(url_for('sadhana_paddhati_page'), code=302)
 
+CHARANA_ORDER = ['purva', 'pratham', 'rudraksha_8', 'rudraksha_11', 'dutiya', 'rudraksha_14', 'tritiya']
+
+CHARANA_PADDHATI_META = {
+    'purva': {
+        'title': 'Purva Charan',
+        'sadhana_type': 'Purva Charaṇa',
+        'icon': 'ॐ',
+        'phase': 'Phase I · Purva Charan',
+        'summary': 'Foundational purification through Asana Siddhi, Prana stillness, and daily Batuka Bhairava Japa across 3 Mandalas (48 days each).',
+        'guidelines': [
+            'Establish a steady seat (Asana) and consistent Sandhya practice window daily.',
+            'Take the Sacred Mandala Vow before commencing each 48-day Mandala cycle.',
+            'Maintain Satvik discipline, Brahmacharya, and daily Japa count without interruption.'
+        ],
+        'mantra': '|| ॐ बटुक भैरवाय नमः ||'
+    },
+    'pratham': {
+        'title': 'Pratham Charana Diksha',
+        'sadhana_type': 'Prathama Charaṇa',
+        'icon': '🙏',
+        'phase': 'Phase II · Pratham Charana Diksha',
+        'summary': 'Formal lineage transmission with Guru Sankalpa, Anusthana Sthirata, and foundational Rudraksha Diksha preparation.',
+        'guidelines': [
+            'Observe Mauna (silence) and dedicated Guru Paduka contemplation prior to Japa.',
+            'Follow Guruji’s specific subsequent Sadhana Paddhati instructions communicated upon Purva Charan approval.',
+            'Complete 3 Mandalas of 48 days each before submitting Pratham Charana for review.'
+        ],
+        'mantra': '|| ॐ ह्रीं बटुकाय आपदुद्धारणाय कुरु कुरु बटुकाय ह्रीं ॐ ||'
+    },
+    'rudraksha_8': {
+        'title': '8 Mukhi Rudraksha Diksha',
+        'sadhana_type': 'Rudrākṣa Anugraha Sādhana',
+        'icon': '📿',
+        'phase': 'Phase II · Ashta Murti Bhairava',
+        'summary': 'Obstacle dissolution and grounding under Lord Ganesha and the Ashta Murti Bhairava current.',
+        'guidelines': [
+            'Perform Prana Pratisthana & sacred consecration of the 8 Mukhi Rudraksha as guided.',
+            'Anchor root and navel energy through steady breath retention and Ashta Murti invocation.',
+            'Record observations and experiences across all 3 Mandalas.'
+        ],
+        'mantra': '|| ॐ हुं नमः · अष्टमूर्ति भैरवाय नमः ||'
+    },
+    'rudraksha_11': {
+        'title': '11 Mukhi Rudraksha Diksha',
+        'sadhana_type': 'Rudrākṣa Anugraha Sādhana',
+        'icon': '⚡',
+        'phase': 'Phase II · Ekadasha Rudra Armor',
+        'summary': 'Awakening fearlessness, pranic fortification, and the ten-directional protective shield of the Eleven Rudras.',
+        'guidelines': [
+            'Consecrate and wear/worship the 11 Mukhi Rudraksha with unbroken Sankalpa.',
+            'Cultivate fearlessness and sensory restraint during the 48-day cycles.',
+            'Raise contextual queries immediately if intense pranic shifts occur.'
+        ],
+        'mantra': '|| ॐ ह्रीं हुं नमः · एकादश रुद्राय नमः ||'
+    },
+    'dutiya': {
+        'title': 'Dutiya Charana',
+        'sadhana_type': 'Dvitīya Charaṇa',
+        'icon': '🌙',
+        'phase': 'Phase III · Deep Antar-Sadhana',
+        'summary': 'Transition from external ritual to inner Mouna, Madhyama/Pashyanti contemplation, and Spanda realization in the heart cave.',
+        'guidelines': [
+            'Practice extended daily Mauna and internal Ajapa-Japa awareness.',
+            'Shift focus from mechanical counting to subtle heart-space resonance.',
+            'Journal subtle inner shifts before submitting Dutiya Charana completion.'
+        ],
+        'mantra': '|| ॐ भैरवाय च विद्महे कालकालाय धीमहि ||'
+    },
+    'rudraksha_14': {
+        'title': '14 Mukhi Rudraksha Diksha',
+        'sadhana_type': 'Rudrākṣa Anugraha Sādhana',
+        'icon': '💎',
+        'phase': 'Phase III · Deva Mani Gateway',
+        'summary': 'Ajna Chakra awakening, subtle Drishti, and direct intuitive witness consciousness through the Deva Mani Rudraksha.',
+        'guidelines': [
+            'Center awareness calmly at the Bhrumadhya (third-eye center) without strain.',
+            'Preserve strict mental purity and solitude during meditation sessions.',
+            'Complete all 3 Mandalas before entering Tritiya Charana review.'
+        ],
+        'mantra': '|| ॐ नमः शिवाय · देवमणि रूपाय भैरवाय नमः ||'
+    },
+    'tritiya': {
+        'title': 'Tritiya Charana',
+        'sadhana_type': 'Tṛtīya Charaṇa',
+        'icon': '⭐',
+        'phase': 'Phase IV · Sahaja Samadhi & Supreme Union',
+        'summary': 'Non-dual Drishti and spontaneous Sahaja awareness where every breath and action becomes a living offering to Bhairava.',
+        'guidelines': [
+            'Abide in effortless witness consciousness throughout daily duties.',
+            'Hold total surrender to Guru Bhairava and Maa Kamakhya.',
+            'Submit your culminating Tritiya Charana realization dossier to Guruji.'
+        ],
+        'mantra': '|| सर्वं भैरव स्वरूपम् · ॐ भैरवाय नमः ||'
+    }
+}
+
+STAGE_ID_TO_CHARANA_MANDALA = {
+    1: ('purva', 1), 2: ('purva', 2), 3: ('purva', 3),
+    7: ('pratham', 1), 72: ('pratham', 2), 73: ('pratham', 3),
+    4: ('rudraksha_8', 1), 42: ('rudraksha_8', 2), 43: ('rudraksha_8', 3),
+    5: ('rudraksha_11', 1), 52: ('rudraksha_11', 2), 53: ('rudraksha_11', 3),
+    8: ('dutiya', 1), 82: ('dutiya', 2), 83: ('dutiya', 3),
+    6: ('rudraksha_14', 1), 62: ('rudraksha_14', 2), 63: ('rudraksha_14', 3),
+    9: ('tritiya', 1), 92: ('tritiya', 2), 93: ('tritiya', 3),
+}
+
+
+def _resolve_stage_to_charana_mandala(stage_id):
+    """Map numeric stage_id (1..9, 42..93, or custom > 1000) to (charana, mandala_number, custom_mandala)."""
+    if stage_id > 1000:
+        cm = UserCustomMandala.query.get(stage_id - 1000)
+        if cm:
+            return cm.charana, cm.mandala_number, cm
+        return None, None, None
+    pair = STAGE_ID_TO_CHARANA_MANDALA.get(stage_id)
+    if pair:
+        return pair[0], pair[1], None
+    return None, None, None
+
+
+def _sync_legacy_user_mandala_state(user, charana, mandala_number, started_at=None, completed_at=None, clear_completed=False):
+    """Keep legacy User columns and UserCustomMandala rows synchronized with MandalaAttempt actions."""
+    charana = (charana or 'purva').lower().strip()
+    legacy_map = {
+        ('purva', 1): ('mandala_1_access', 'mandala_1_started_at', 'mandala_1_completed_at'),
+        ('purva', 2): ('mandala_2_access', 'mandala_2_started_at', 'mandala_2_completed_at'),
+        ('purva', 3): ('mandala_3_access', 'mandala_3_started_at', 'mandala_3_completed_at'),
+        ('rudraksha_8', 1): ('rudraksha_8_mukhi_access', 'rudraksha_8_mukhi_started_at', 'rudraksha_8_mukhi_completed_at'),
+        ('rudraksha_11', 1): ('rudraksha_11_mukhi_access', 'rudraksha_11_mukhi_started_at', 'rudraksha_11_mukhi_completed_at'),
+        ('rudraksha_14', 1): ('rudraksha_14_mukhi_access', 'rudraksha_14_mukhi_started_at', 'rudraksha_14_mukhi_completed_at'),
+        ('pratham', 1): ('pratham_charana_diksha_access', 'pratham_charana_diksha_started_at', 'pratham_charana_diksha_completed_at'),
+        ('dutiya', 1): ('dutiya_charana_access', 'dutiya_charana_started_at', 'dutiya_charana_completed_at'),
+        ('tritiya', 1): ('tritiya_charana_access', 'tritiya_charana_started_at', 'tritiya_charana_completed_at'),
+    }
+    fields = legacy_map.get((charana, mandala_number))
+    if fields:
+        _, start_col, comp_col = fields
+        if started_at is not None:
+            setattr(user, start_col, started_at)
+        if clear_completed:
+            setattr(user, comp_col, None)
+        elif completed_at is not None:
+            setattr(user, comp_col, completed_at)
+
+    custom_m = UserCustomMandala.query.filter_by(user_id=user.id, charana=charana, mandala_number=mandala_number).first()
+    if custom_m:
+        if started_at is not None:
+            custom_m.started_at = started_at
+        if clear_completed:
+            custom_m.is_completed = False
+            custom_m.completed_at = None
+        elif completed_at is not None:
+            custom_m.is_completed = True
+            custom_m.completed_at = completed_at
+
+
+def _get_or_create_active_attempt(user, charana, mandala_number, started_at=None, vow_id=None):
+    """Return current in_progress MandalaAttempt or create one preserving attempt_number sequence."""
+    charana = (charana or 'purva').lower().strip()
+    active = MandalaAttempt.query.filter_by(
+        user_id=user.id, charana=charana, mandala_number=mandala_number, status='in_progress'
+    ).order_by(MandalaAttempt.id.desc()).first()
+    if active:
+        if vow_id and not active.vow_id:
+            active.vow_id = vow_id
+        return active
+
+    last_att = MandalaAttempt.query.filter_by(
+        user_id=user.id, charana=charana, mandala_number=mandala_number
+    ).order_by(MandalaAttempt.attempt_number.desc(), MandalaAttempt.id.desc()).first()
+    next_num = (last_att.attempt_number + 1) if last_att else 1
+
+    # Preserve existing legacy start date if this is the very first attempt row
+    if started_at is None and not last_att:
+        mandalas = user.get_charana_mandalas(charana)
+        m_info = next((m for m in mandalas if m['mandala_number'] == mandala_number), None)
+        if m_info and m_info.get('started_at'):
+            started_at = m_info['started_at']
+
+    att = MandalaAttempt(
+        user_id=user.id,
+        charana=charana,
+        mandala_number=mandala_number,
+        attempt_number=next_num,
+        vow_id=vow_id,
+        status='in_progress',
+        started_at=started_at or datetime.utcnow()
+    )
+    db.session.add(att)
+    db.session.flush()
+    return att
+
+
 @app.route('/sadhana-paddhati', endpoint='sadhana_paddhati_page')
 @app.route('/padati', endpoint='padati')
 def sadhana_paddhati_page():
-    """Sādhana Paddhati 3-Stage Path & Devi Anugraha Flow - Connected to Backend"""
-    active_view = request.args.get('view', 'bhairava')
-    stage_id = request.args.get('stage', None)
-    
-    is_auth = current_user.is_authenticated if current_user else False
-    is_admin = is_auth and current_user.is_admin()
-    
-    context = {
-        'active_page': 'sadhana',
-        'active_view': active_view,
-        'stage_id': stage_id,
-        'page_title': 'Sādhana Paddhati · Bhairava & Devi Flow',
-        'is_auth': is_auth,
-        'is_admin': is_admin,
-        # First card (Mandala 1) is accessible to all seekers by default!
-        'acc_1': True,
-        # Stages 2 through 9 require admin access approval
-        'acc_2': is_admin or (is_auth and current_user.has_mandala_access(2)),
-        'acc_3': is_admin or (is_auth and current_user.has_mandala_access(3)),
-        'acc_4': is_admin or (is_auth and current_user.has_mandala_access(4)),
-        'acc_5': is_admin or (is_auth and current_user.has_mandala_access(5)),
-        'acc_6': is_admin or (is_auth and current_user.has_mandala_access(6)),
-        'acc_7': is_admin or (is_auth and current_user.has_mandala_access(7)),
-        'acc_8': is_admin or (is_auth and current_user.has_mandala_access(8)),
-        'acc_9': is_admin or (is_auth and current_user.has_mandala_access(9)),
-        # Devi Mandala 1 is accessible by default; Devi 2 & 3 require admin access
-        'acc_d1': True,
-        'acc_d2': is_admin or (is_auth and current_user.has_devi_mandala_access(2)),
-        'acc_d3': is_admin or (is_auth and current_user.has_devi_mandala_access(3)),
-        'comp_1': current_user.is_stage_completed(1) if is_auth else False,
-        'comp_2': current_user.is_stage_completed(2) if is_auth else False,
-        'comp_3': current_user.is_stage_completed(3) if is_auth else False,
-        'comp_4': current_user.is_stage_completed(4) if is_auth else False,
-        'comp_5': current_user.is_stage_completed(5) if is_auth else False,
-        'comp_6': current_user.is_stage_completed(6) if is_auth else False,
-        'comp_7': current_user.is_stage_completed(7) if is_auth else False,
-        'comp_8': current_user.is_stage_completed(8) if is_auth else False,
-        'comp_9': current_user.is_stage_completed(9) if is_auth else False,
-    }
-    return render_template('sadhana_paddhati.html', **context)
+    """Sādhana Paddhati & Spiritual Journey Workflow - Connected to Backend"""
+    try:
+        active_view = request.args.get('view', 'bhairava')
+        stage_id = request.args.get('stage', None)
+        
+        is_auth = current_user.is_authenticated if current_user else False
+        is_admin = is_auth and current_user.is_admin()
+        
+        target_user = current_user if is_auth else None
+        selected_user_id = request.args.get('user_id', type=int)
+        if is_admin and selected_user_id:
+            found_target = User.query.get(selected_user_id)
+            if found_target:
+                target_user = found_target
+
+        u_for_data = target_user or current_user
+        all_seekers = []
+        if is_admin:
+            all_seekers = User.query.filter(User.role != 'admin').order_by(User.full_name.asc(), User.username.asc()).all()
+
+        charana_states = {}
+        incomplete_mandala_logs = []
+        completed_mandala_logs = []
+        user_vows = []
+        guruji_decisions = []
+        sadhana_queries = []
+
+        # Get Charana mandalas & completion states for all 7 stages
+        if u_for_data and u_for_data.is_authenticated:
+            purva_mandalas = u_for_data.get_charana_mandalas('purva')
+            pratham_mandalas = u_for_data.get_charana_mandalas('pratham')
+            rudraksha_8_mandalas = u_for_data.get_charana_mandalas('rudraksha_8')
+            rudraksha_11_mandalas = u_for_data.get_charana_mandalas('rudraksha_11')
+            dutiya_mandalas = u_for_data.get_charana_mandalas('dutiya')
+            rudraksha_14_mandalas = u_for_data.get_charana_mandalas('rudraksha_14')
+            tritiya_mandalas = u_for_data.get_charana_mandalas('tritiya')
+
+            purva_completed = u_for_data.is_charana_completed('purva')
+            pratham_unlocked = is_admin or u_for_data.is_charana_unlocked('pratham')
+            pratham_completed = u_for_data.is_charana_completed('pratham')
+            rudraksha_8_unlocked = is_admin or u_for_data.is_charana_unlocked('rudraksha_8')
+            rudraksha_8_completed = u_for_data.is_charana_completed('rudraksha_8')
+            rudraksha_11_unlocked = is_admin or u_for_data.is_charana_unlocked('rudraksha_11')
+            rudraksha_11_completed = u_for_data.is_charana_completed('rudraksha_11')
+            dutiya_unlocked = is_admin or u_for_data.is_charana_unlocked('dutiya')
+            dutiya_completed = u_for_data.is_charana_completed('dutiya')
+            rudraksha_14_unlocked = is_admin or u_for_data.is_charana_unlocked('rudraksha_14')
+            rudraksha_14_completed = u_for_data.is_charana_completed('rudraksha_14')
+            tritiya_unlocked = is_admin or u_for_data.is_charana_unlocked('tritiya')
+            tritiya_completed = u_for_data.is_charana_completed('tritiya')
+
+            for c_key in CHARANA_ORDER:
+                c_unlocked = (c_key == 'purva') or is_admin or u_for_data.is_charana_unlocked(c_key)
+                c_mandalas_done = u_for_data.are_mandalas_completed(c_key)
+                c_approved = u_for_data.is_charana_approved(c_key)
+                c_sub = u_for_data.get_charana_submission(c_key)
+                can_submit = (
+                    c_unlocked
+                    and c_mandalas_done
+                    and not c_approved
+                    and (not c_sub or c_sub.status in ('revision_requested', 'rejected'))
+                )
+                charana_states[c_key] = {
+                    'key': c_key,
+                    'meta': CHARANA_PADDHATI_META[c_key],
+                    'unlocked': c_unlocked,
+                    'mandalas_completed': c_mandalas_done,
+                    'completed': c_approved or is_admin,
+                    'approved': c_approved,
+                    'submission': c_sub.to_dict() if c_sub else None,
+                    'can_submit': can_submit,
+                }
+
+            try:
+                incomplete_mandala_logs = [
+                    a.to_dict() for a in MandalaAttempt.query.filter_by(
+                        user_id=u_for_data.id, status='incomplete'
+                    ).order_by(MandalaAttempt.ended_at.desc(), MandalaAttempt.id.desc()).all()
+                ]
+                completed_mandala_logs = [
+                    a.to_dict() for a in MandalaAttempt.query.filter_by(
+                        user_id=u_for_data.id, status='completed'
+                    ).order_by(MandalaAttempt.ended_at.desc(), MandalaAttempt.id.desc()).all()
+                ]
+                user_vows = [
+                    v.to_dict() for v in MandalaSadhanaRegistration.query.filter_by(
+                        user_id=u_for_data.id
+                    ).order_by(MandalaSadhanaRegistration.id.desc()).all()
+                ]
+                guruji_decisions = [
+                    s.to_dict() for s in CharanaSubmission.query.filter_by(
+                        user_id=u_for_data.id
+                    ).order_by(CharanaSubmission.submitted_at.desc()).all()
+                ]
+                sadhana_queries = [
+                    q.to_dict() for q in SadhanaQuery.query.filter_by(
+                        user_id=u_for_data.id
+                    ).order_by(SadhanaQuery.created_at.desc()).all()
+                ]
+            except Exception:
+                pass
+        else:
+            # Default unauthenticated preview: allows exploration of all sacred milestones
+            dummy_user = User()
+            purva_mandalas = dummy_user.get_charana_mandalas('purva')
+            pratham_mandalas = dummy_user.get_charana_mandalas('pratham')
+            rudraksha_8_mandalas = dummy_user.get_charana_mandalas('rudraksha_8')
+            rudraksha_11_mandalas = dummy_user.get_charana_mandalas('rudraksha_11')
+            dutiya_mandalas = dummy_user.get_charana_mandalas('dutiya')
+            rudraksha_14_mandalas = dummy_user.get_charana_mandalas('rudraksha_14')
+            tritiya_mandalas = dummy_user.get_charana_mandalas('tritiya')
+
+            purva_completed = False
+            pratham_unlocked = True
+            pratham_completed = False
+            rudraksha_8_unlocked = True
+            rudraksha_8_completed = False
+            rudraksha_11_unlocked = True
+            rudraksha_11_completed = False
+            dutiya_unlocked = True
+            dutiya_completed = False
+            rudraksha_14_unlocked = True
+            rudraksha_14_completed = False
+            tritiya_unlocked = True
+            tritiya_completed = False
+
+            for c_key in CHARANA_ORDER:
+                charana_states[c_key] = {
+                    'key': c_key,
+                    'meta': CHARANA_PADDHATI_META[c_key],
+                    'unlocked': True,
+                    'mandalas_completed': False,
+                    'completed': False,
+                    'approved': False,
+                    'submission': None,
+                    'can_submit': False,
+                }
+
+        context = {
+            'active_page': 'sadhana',
+            'active_view': active_view,
+            'stage_id': stage_id,
+            'page_title': 'Sādhana Paddhati · Purva Charan & Mahasadhana Flow',
+            'is_auth': is_auth,
+            'is_admin': is_admin,
+            'target_user': target_user,
+            'selected_user_id': selected_user_id,
+            'all_seekers': all_seekers,
+            'purva_mandalas': purva_mandalas,
+            'pratham_mandalas': pratham_mandalas,
+            'rudraksha_8_mandalas': rudraksha_8_mandalas,
+            'rudraksha_11_mandalas': rudraksha_11_mandalas,
+            'dutiya_mandalas': dutiya_mandalas,
+            'rudraksha_14_mandalas': rudraksha_14_mandalas,
+            'tritiya_mandalas': tritiya_mandalas,
+            'purva_completed': purva_completed,
+            'pratham_unlocked': pratham_unlocked,
+            'pratham_completed': pratham_completed,
+            'rudraksha_8_unlocked': rudraksha_8_unlocked,
+            'rudraksha_8_completed': rudraksha_8_completed,
+            'rudraksha_11_unlocked': rudraksha_11_unlocked,
+            'rudraksha_11_completed': rudraksha_11_completed,
+            'dutiya_unlocked': dutiya_unlocked,
+            'dutiya_completed': dutiya_completed,
+            'rudraksha_14_unlocked': rudraksha_14_unlocked,
+            'rudraksha_14_completed': rudraksha_14_completed,
+            'tritiya_unlocked': tritiya_unlocked,
+            'tritiya_completed': tritiya_completed,
+            'charana_states': charana_states,
+            'charana_order': CHARANA_ORDER,
+            'charana_paddhati_meta': CHARANA_PADDHATI_META,
+            'incomplete_mandala_logs': incomplete_mandala_logs,
+            'completed_mandala_logs': completed_mandala_logs,
+            'user_vows': user_vows,
+            'guruji_decisions': guruji_decisions,
+            'sadhana_queries': sadhana_queries,
+            # Preserve backwards compatibility for stage click test and legacy variables
+            'acc_1': True,
+            'acc_2': is_admin or (is_auth and current_user.has_mandala_access(2)),
+            'acc_3': is_admin or (is_auth and current_user.has_mandala_access(3)),
+            'acc_4': is_admin or (is_auth and current_user.has_mandala_access(4)),
+            'acc_5': is_admin or (is_auth and current_user.has_mandala_access(5)),
+            'acc_6': is_admin or (is_auth and current_user.has_mandala_access(6)),
+            'acc_7': is_admin or (is_auth and current_user.has_mandala_access(7)),
+            'acc_8': is_admin or (is_auth and current_user.has_mandala_access(8)),
+            'acc_9': is_admin or (is_auth and current_user.has_mandala_access(9)),
+            # Devi Mandala 1 is accessible by default; Devi 2 & 3 require admin access
+            'acc_d1': True,
+            'acc_d2': is_admin or (is_auth and current_user.has_devi_mandala_access(2)),
+            'acc_d3': is_admin or (is_auth and current_user.has_devi_mandala_access(3)),
+            'comp_1': current_user.is_stage_completed(1) if is_auth else False,
+            'comp_2': current_user.is_stage_completed(2) if is_auth else False,
+            'comp_3': current_user.is_stage_completed(3) if is_auth else False,
+            'comp_4': current_user.is_stage_completed(4) if is_auth else False,
+            'comp_5': current_user.is_stage_completed(5) if is_auth else False,
+            'comp_6': current_user.is_stage_completed(6) if is_auth else False,
+            'comp_7': current_user.is_stage_completed(7) if is_auth else False,
+            'comp_8': current_user.is_stage_completed(8) if is_auth else False,
+            'comp_9': current_user.is_stage_completed(9) if is_auth else False,
+        }
+        return render_template('sadhana_paddhati.html', **context)
+    except Exception as e:
+        import traceback
+        tb = traceback.format_exc()
+        try:
+            with open(r'C:\Users\dynam\Desktop\superappbhairavaanugraha\error_dump.txt', 'w', encoding='utf-8') as f:
+                f.write(tb)
+        except Exception:
+            pass
+        raise
 
 @app.route('/devi')
 @app.route('/devi-padathi')
@@ -638,96 +1050,63 @@ def download_presentation_pptx():
 @login_required
 def stage_page(stage_num):
     """Individual stage portal with Sacred Dark-Gold Temple Codex layout and admin access enforcement"""
-    if stage_num < 1 or stage_num > 9:
+    resolved_charana, resolved_m_num, custom_m = _resolve_stage_to_charana_mandala(stage_num)
+    if not resolved_charana:
         flash('Invalid stage identifier.', 'error')
         return redirect(url_for('sadhana_paddhati_page'))
 
-    # First card (Mandala 1) is accessible to ALL logged-in seekers by default!
-    # Stages 2 through 9 require admin access approval
-    if stage_num > 1 and not (current_user.is_admin() or current_user.has_mandala_access(stage_num)):
-        flash('You do not have access to this sacred stage yet. Please complete previous mandalas or submit an access request to the administrator.', 'warning')
-        return redirect(url_for('sadhana_paddhati_page'))
+    # Preserve strict access checks for stages 2-9 & dynamic mandalas
+    if stage_num <= 9:
+        if stage_num > 1 and not (current_user.is_admin() or current_user.has_mandala_access(stage_num)):
+            flash('You do not have access to this sacred stage yet. Please complete previous mandalas or submit an access request to the administrator.', 'warning')
+            return redirect(url_for('sadhana_paddhati_page'))
+    else:
+        mandalas = current_user.get_charana_mandalas(resolved_charana)
+        m_item = next((m for m in mandalas if m['mandala_number'] == resolved_m_num), None)
+        if not current_user.is_admin() and (not current_user.is_charana_unlocked(resolved_charana) or not m_item or not m_item.get('is_accessible')):
+            flash('You do not have access to this Mandala yet. Please complete previous mandalas or await Guruji approval.', 'warning')
+            return redirect(url_for('sadhana_paddhati_page'))
 
     stage_info = None
-    if current_user and current_user.is_authenticated:
-        try:
-            stage_info = current_user.get_stage_info(stage_num)
-        except Exception:
-            stage_info = None
+    try:
+        stage_info = current_user.get_stage_info(stage_num) if stage_num <= 9 else None
+    except Exception:
+        stage_info = None
+
+    mandalas_list = current_user.get_charana_mandalas(resolved_charana)
+    mandala_ctx = next((m for m in mandalas_list if m['mandala_number'] == resolved_m_num), None)
+    paddhati_meta = CHARANA_PADDHATI_META.get(resolved_charana, CHARANA_PADDHATI_META['purva'])
+    charana_sub = current_user.get_charana_submission(resolved_charana)
+    mandala_incomplete_logs = [
+        a.to_dict() for a in MandalaAttempt.query.filter_by(
+            user_id=current_user.id, charana=resolved_charana, mandala_number=resolved_m_num, status='incomplete'
+        ).order_by(MandalaAttempt.ended_at.desc(), MandalaAttempt.id.desc()).all()
+    ]
+    mandala_queries = [
+        q.to_dict() for q in SadhanaQuery.query.filter_by(
+            user_id=current_user.id, charana=resolved_charana, mandala_number=resolved_m_num
+        ).order_by(SadhanaQuery.created_at.desc()).all()
+    ]
 
     stage_data = {
-        1: {
-            'name': 'Mandala 1',
-            'phase': 'Pratham Charana',
-            'description': 'The first sacred mandala of your spiritual journey.',
-            'icon': 'ॐ',
-            'type': 'mandala'
-        },
-        2: {
-            'name': 'Mandala 2',
-            'phase': 'Pratham Charana',
-            'description': 'The second sacred mandala, deepening your practice.',
-            'icon': '✦',
-            'type': 'mandala'
-        },
-        3: {
-            'name': 'Mandala 3',
-            'phase': 'Pratham Charana',
-            'description': 'The third sacred mandala, completing the foundational purification.',
-            'icon': '🔱',
-            'type': 'mandala'
-        },
-        4: {
-            'name': '8 Mukhi Rudraksha',
-            'phase': 'Rudraksha Diksha',
-            'description': 'Sacred 8 Mukhi Rudraksha initiation after completing Pratham Charana.',
-            'icon': '📿',
-            'type': 'rudraksha',
-            'image': 'images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg'
-        },
-        5: {
-            'name': '11 Mukhi Rudraksha',
-            'phase': 'Rudraksha Diksha',
-            'description': 'Sacred 11 Mukhi Rudraksha initiation.',
-            'icon': '📿',
-            'type': 'rudraksha',
-            'image': 'images/rudraksha/rudrakha_11_mukhi.jpeg'
-        },
-        6: {
-            'name': '14 Mukhi Rudraksha',
-            'phase': 'Rudraksha Diksha',
-            'description': 'Sacred 14 Mukhi Rudraksha initiation, the highest diksha.',
-            'icon': '💎',
-            'type': 'rudraksha',
-            'image': 'images/rudraksha/rudarakha_14_muki.jpeg'
-        },
-        7: {
-            'name': 'Pratham Charana Diksha',
-            'phase': 'Pratham Charana',
-            'description': 'Sacred initiation into Pratham Charana - the first step of Rudraksha Diksha journey.',
-            'icon': '🙏',
-            'type': 'diksha',
-            'image': 'images/rudraksha/5 mukhi.png'
-        },
-        8: {
-            'name': 'Dutiya Charana',
-            'phase': 'Dutiya Charana',
-            'description': 'The second phase of your spiritual journey - deepening the internal sadhana practice.',
-            'icon': '🌙',
-            'type': 'charana',
-            'image': 'images/bhairava_black.jpg'
-        },
-        9: {
-            'name': 'Tritiya Charana',
-            'phase': 'Tritiya Charana',
-            'description': 'The third phase of spiritual evolution - advanced sadhana practices.',
-            'icon': '⭐',
-            'type': 'charana',
-            'image': 'images/bhairava_eight_hands.jpeg'
-        }
+        1: {'name': 'Mandala 1', 'phase': 'Purva Charan', 'description': 'The first sacred mandala of your spiritual journey.', 'icon': 'ॐ', 'type': 'mandala'},
+        2: {'name': 'Mandala 2', 'phase': 'Purva Charan', 'description': 'The second sacred mandala, deepening your practice.', 'icon': '✦', 'type': 'mandala'},
+        3: {'name': 'Mandala 3', 'phase': 'Purva Charan', 'description': 'The third sacred mandala, completing the foundational purification.', 'icon': '🔱', 'type': 'mandala'},
+        4: {'name': '8 Mukhi Rudraksha', 'phase': 'Rudraksha Diksha', 'description': 'Sacred 8 Mukhi Rudraksha initiation after completing Pratham Charana.', 'icon': '📿', 'type': 'rudraksha', 'image': 'images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg'},
+        5: {'name': '11 Mukhi Rudraksha', 'phase': 'Rudraksha Diksha', 'description': 'Sacred 11 Mukhi Rudraksha initiation.', 'icon': '📿', 'type': 'rudraksha', 'image': 'images/rudraksha/rudrakha_11_mukhi.jpeg'},
+        6: {'name': '14 Mukhi Rudraksha', 'phase': 'Rudraksha Diksha', 'description': 'Sacred 14 Mukhi Rudraksha initiation, the highest diksha.', 'icon': '💎', 'type': 'rudraksha', 'image': 'images/rudraksha/rudarakha_14_muki.jpeg'},
+        7: {'name': 'Pratham Charana Diksha', 'phase': 'Pratham Charana', 'description': 'Sacred initiation into Pratham Charana - the first step of Rudraksha Diksha journey.', 'icon': '🙏', 'type': 'diksha', 'image': 'images/rudraksha/5 mukhi.png'},
+        8: {'name': 'Dutiya Charana', 'phase': 'Dutiya Charana', 'description': 'The second phase of your spiritual journey - deepening the internal sadhana practice.', 'icon': '🌙', 'type': 'charana', 'image': 'images/bhairava_black.jpg'},
+        9: {'name': 'Tritiya Charana', 'phase': 'Tritiya Charana', 'description': 'The third phase of spiritual evolution - advanced sadhana practices.', 'icon': '⭐', 'type': 'charana', 'image': 'images/bhairava_eight_hands.jpeg'}
     }
 
-    current_stage_data = stage_data.get(stage_num, {})
+    current_stage_data = stage_data.get(stage_num) or {
+        'name': (mandala_ctx or {}).get('title') or f"{paddhati_meta['title']} · Mandala {resolved_m_num}",
+        'phase': paddhati_meta['phase'],
+        'description': (mandala_ctx or {}).get('essence') or paddhati_meta['summary'],
+        'icon': paddhati_meta['icon'],
+        'type': 'charana'
+    }
 
     if stage_num == 7:
         return render_template(
@@ -735,7 +1114,14 @@ def stage_page(stage_num):
             page_title='Pratham Charana Diksha - Bhairava Anugraha',
             stage_num=stage_num,
             stage_info=stage_info,
-            stage_data=current_stage_data
+            stage_data=current_stage_data,
+            charana_key=resolved_charana,
+            mandala_number=resolved_m_num,
+            mandala_ctx=mandala_ctx,
+            paddhati_meta=paddhati_meta,
+            charana_sub=charana_sub,
+            mandala_incomplete_logs=mandala_incomplete_logs,
+            mandala_queries=mandala_queries
         )
 
     return render_template(
@@ -743,8 +1129,31 @@ def stage_page(stage_num):
         page_title=f"{current_stage_data.get('name', 'Stage')} - Bhairava Anugraha",
         stage_num=stage_num,
         stage_info=stage_info,
-        stage_data=current_stage_data
+        stage_data=current_stage_data,
+        charana_key=resolved_charana,
+        mandala_number=resolved_m_num,
+        mandala_ctx=mandala_ctx,
+        paddhati_meta=paddhati_meta,
+        charana_sub=charana_sub,
+        mandala_incomplete_logs=mandala_incomplete_logs,
+        mandala_queries=mandala_queries
     )
+
+
+@app.route('/charana/<charana>/mandala/<int:mandala_num>')
+@login_required
+def charana_mandala_page(charana, mandala_num):
+    """Canonical portal route for any Charana and Mandala number."""
+    charana = (charana or 'purva').lower().strip()
+    if charana not in CHARANA_PADDHATI_META:
+        flash('Invalid Charana identifier.', 'error')
+        return redirect(url_for('sadhana_paddhati_page'))
+    mandalas = current_user.get_charana_mandalas(charana)
+    m_item = next((m for m in mandalas if m['mandala_number'] == mandala_num), None)
+    if not m_item:
+        flash('Mandala not found in this Charana.', 'error')
+        return redirect(url_for('sadhana_paddhati_page'))
+    return redirect(url_for('stage_page', stage_num=m_item['stage_id']))
 
 @app.route('/devi-stage/<int:stage_num>')
 @login_required
@@ -787,17 +1196,35 @@ def chaya_siddhi():
 @app.route('/mandala-sadhana', methods=['GET', 'POST'])
 @login_required
 def mandala_sadhana_registration():
-    """Mandala Sadhana registration form for 48/144-day sacred commitments"""
+    """Mandala Sadhana vow form mapped to a specific Charana & Mandala"""
     if not current_user.is_admin() and not current_user.is_approved:
         flash('Your account is awaiting approval before submitting Mandala Sādhana vows.', 'warning')
         return redirect(url_for('auth.profile'))
 
     form = MandalaSadhanaRegistrationForm()
+    req_charana = (request.args.get('charana') or form.charana.data or 'purva').lower().strip()
+    req_mandala = request.args.get('mandala', type=int) or (int(form.mandala_number.data) if (form.mandala_number.data and str(form.mandala_number.data).isdigit()) else 1)
+
+    if request.method == 'GET':
+        form.charana.data = req_charana
+        form.mandala_number.data = str(req_mandala)
+        if req_charana in CHARANA_PADDHATI_META and not form.sadhana_type.data:
+            form.sadhana_type.data = CHARANA_PADDHATI_META[req_charana]['sadhana_type']
+        if not form.sadhana_start_date.data:
+            form.sadhana_start_date.data = datetime.utcnow().date()
+
     if form.validate_on_submit():
         try:
             mandala_48 = (form.mandala_48_commitment.data == 'Yes') if form.mandala_48_commitment.data else False
-            send_copy = (form.send_copy.data == 'True') if form.send_copy.data else False
+            send_copy = bool(form.send_copy.data)
+            charana_val = (form.charana.data or 'purva').lower().strip()
+            mandala_val = int(form.mandala_number.data or 1)
+
             registration = MandalaSadhanaRegistration(
+                user_id=current_user.id,
+                charana=charana_val,
+                mandala_number=mandala_val,
+                status='active',
                 email=form.email.data,
                 full_name=form.full_name.data,
                 mandala_48_commitment=mandala_48,
@@ -808,8 +1235,24 @@ def mandala_sadhana_registration():
                 send_copy=send_copy
             )
             db.session.add(registration)
+            db.session.flush()
+
+            start_dt = datetime.combine(form.sadhana_start_date.data, datetime.min.time())
+            _get_or_create_active_attempt(
+                current_user, charana_val, mandala_val, started_at=start_dt, vow_id=registration.id
+            )
+            _sync_legacy_user_mandala_state(current_user, charana_val, mandala_val, started_at=start_dt)
             db.session.commit()
-            flash('Sacred Mandala Sādhana registration submitted successfully! ॐ नमः शिवाय ॥', 'success')
+
+            if send_copy:
+                send_email_placeholder(
+                    to_email=form.email.data,
+                    subject=f"[Bhairava Anugraha] Sacred Mandala Vow Sealed ({CHARANA_PADDHATI_META.get(charana_val, {}).get('title', charana_val)} · Mandala {mandala_val})",
+                    body=f"Namaste {form.full_name.data},\n\nYour Mandala Vow has been sealed.\nSadhana: {form.sadhana_type.data}\nStart Date: {form.sadhana_start_date.data}\nResolve:\n{form.commitment_text.data}",
+                    metadata={'user_id': current_user.id, 'vow_id': registration.id}
+                )
+
+            flash('Sacred Mandala Vow sealed and mapped to your Sādhana Paddhati journey! ॐ नमः शिवाय ॥', 'success')
             return redirect(url_for('sadhana_paddhati_page'))
         except Exception as e:
             db.session.rollback()
@@ -818,40 +1261,383 @@ def mandala_sadhana_registration():
     return render_template(
         'mandala_sadhana_form.html',
         form=form,
+        mapped_charana=req_charana,
+        mapped_charana_title=CHARANA_PADDHATI_META.get(req_charana, {}).get('title', req_charana.title()),
+        mapped_mandala_number=req_mandala,
         active_page='mandala_vow',
-        page_title='Mandala Sādhana Registration - Bhairava Anugraha'
+        page_title='Mandala Sādhana Vow - Bhairava Anugraha'
     )
+
 
 @app.route('/api/mandala-sadhana', methods=['POST'])
 @login_required
 def api_mandala_sadhana_registration():
-    """AJAX endpoint for Mandala Sadhana registrations"""
+    """AJAX endpoint for mapped Mandala Sadhana Vow commitments"""
     if not current_user.is_admin() and not current_user.is_approved:
         return jsonify({'success': False, 'error': 'Account pending approval.'}), 403
 
     try:
-        data = request.get_json()
-        required = ['email', 'full_name', 'mandala_48_commitment', 'mandala_144_commitment', 'commitment_text', 'sadhana_start_date', 'sadhana_type']
-        for req in required:
-            if req not in data or not data[req]:
-                return jsonify({'success': False, 'error': f'Missing required field: {req}'}), 400
+        data = request.get_json(silent=True) or {}
+        charana_val = (data.get('charana') or 'purva').lower().strip()
+        mandala_val = int(data.get('mandala_number') or 1)
+        email = (data.get('email') or current_user.email or '').strip()
+        full_name = (data.get('full_name') or current_user.full_name or current_user.username or '').strip()
+        sadhana_type = (data.get('sadhana_type') or CHARANA_PADDHATI_META.get(charana_val, {}).get('sadhana_type', 'Purva Charaṇa')).strip()
+        commitment_text = (data.get('commitment_text') or '').strip()
+        start_date_str = data.get('sadhana_start_date') or datetime.utcnow().strftime('%Y-%m-%d')
 
-        mandala_48 = data['mandala_48_commitment'] == 'Yes'
-        start_date = datetime.strptime(data['sadhana_start_date'], '%Y-%m-%d').date()
+        if not commitment_text or len(commitment_text) < 10:
+            return jsonify({'success': False, 'error': 'Please provide your sincere Sadhana resolve (minimum 10 characters).'}), 400
+
+        mandala_48 = (data.get('mandala_48_commitment', 'Yes') == 'Yes')
+        mandala_144 = data.get('mandala_144_commitment') or 'Yes'
+        start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
 
         reg = MandalaSadhanaRegistration(
-            email=data['email'],
-            full_name=data['full_name'],
+            user_id=current_user.id,
+            charana=charana_val,
+            mandala_number=mandala_val,
+            status='active',
+            email=email,
+            full_name=full_name,
             mandala_48_commitment=mandala_48,
-            mandala_144_commitment=data['mandala_144_commitment'],
-            commitment_text=data['commitment_text'],
+            mandala_144_commitment=mandala_144,
+            commitment_text=commitment_text,
             sadhana_start_date=start_date,
-            sadhana_type=data['sadhana_type'],
-            send_copy=data.get('send_copy', False)
+            sadhana_type=sadhana_type,
+            send_copy=bool(data.get('send_copy', False))
         )
         db.session.add(reg)
+        db.session.flush()
+
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        _get_or_create_active_attempt(
+            current_user, charana_val, mandala_val, started_at=start_dt, vow_id=reg.id
+        )
+        _sync_legacy_user_mandala_state(current_user, charana_val, mandala_val, started_at=start_dt)
         db.session.commit()
-        return jsonify({'success': True, 'message': 'Registration recorded successfully.', 'registration_id': reg.id})
+
+        return jsonify({
+            'success': True,
+            'message': 'Sacred Mandala Vow sealed and mapped to your journey.',
+            'registration_id': reg.id,
+            'vow': reg.to_dict()
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+# ==============================================================================
+# SADHAKA JOURNEY LIFECYCLE APIS (COMPLETION, REINITIATION, CHARANA SUBMISSION, QUERIES)
+# ==============================================================================
+@app.route('/api/sadhana/mandala/complete', methods=['POST'])
+@login_required
+def api_complete_mandala():
+    """Sadhaka submits completion of a Mandala (enforcing 48-day rule unless admin) with optional experience."""
+    try:
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+        charana = (data.get('charana') or 'purva').lower().strip()
+        mandala_number = int(data.get('mandala_number') or 1)
+        experience_text = (data.get('experience_text') or '').strip()
+
+        if charana not in CHARANA_PADDHATI_META:
+            return jsonify({'success': False, 'error': 'Invalid Charana.'}), 400
+
+        mandalas = current_user.get_charana_mandalas(charana)
+        m_info = next((m for m in mandalas if m['mandala_number'] == mandala_number), None)
+        if not m_info:
+            return jsonify({'success': False, 'error': 'Mandala not found.'}), 404
+
+        if not current_user.is_admin() and (not current_user.is_charana_unlocked(charana) or not m_info.get('is_accessible')):
+            return jsonify({'success': False, 'error': 'You do not have access to this Mandala yet.'}), 403
+
+        if m_info.get('is_completed'):
+            return jsonify({'success': False, 'error': 'This Mandala is already marked completed.'}), 400
+
+        dur = m_info.get('duration_days') or 48
+        days_elapsed = m_info.get('days_elapsed', 0)
+        if not current_user.is_admin() and days_elapsed < dur:
+            remaining = max(0, dur - days_elapsed)
+            return jsonify({
+                'success': False,
+                'error': f'Mandala completion can only be submitted after {dur} days of practice. Currently on Day {days_elapsed} of {dur} ({remaining} days remaining). If you are unable to complete it, you may reinitiate the Mandala.',
+                'days_elapsed': days_elapsed,
+                'days_remaining': remaining
+            }), 400
+
+        now = datetime.utcnow()
+        att = _get_or_create_active_attempt(current_user, charana, mandala_number, started_at=m_info.get('started_at') or now)
+        att.status = 'completed'
+        att.ended_at = now
+        att.experience_text = experience_text or None
+
+        if att.vow_id:
+            linked_vow = MandalaSadhanaRegistration.query.get(att.vow_id)
+            if linked_vow:
+                linked_vow.status = 'completed'
+        else:
+            MandalaSadhanaRegistration.query.filter_by(
+                user_id=current_user.id, charana=charana, mandala_number=mandala_number, status='active'
+            ).update({'status': 'completed'})
+
+        _sync_legacy_user_mandala_state(current_user, charana, mandala_number, started_at=att.started_at, completed_at=now)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': f'{CHARANA_PADDHATI_META[charana]["title"]} · Mandala {mandala_number} marked as completed! ॐ नमः शिवाय ॥',
+            'attempt': att.to_dict(),
+            'mandalas_completed_in_charana': current_user.are_mandalas_completed(charana)
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/sadhana/mandala/reinitiate', methods=['POST'])
+@login_required
+def api_reinitiate_mandala():
+    """Sadhaka reinitiates a Mandala if unable to complete it, logging the incomplete attempt."""
+    try:
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+        charana = (data.get('charana') or 'purva').lower().strip()
+        mandala_number = int(data.get('mandala_number') or 1)
+        reason = (data.get('reason') or data.get('incomplete_reason') or '').strip()
+
+        if charana not in CHARANA_PADDHATI_META:
+            return jsonify({'success': False, 'error': 'Invalid Charana.'}), 400
+
+        mandalas = current_user.get_charana_mandalas(charana)
+        m_info = next((m for m in mandalas if m['mandala_number'] == mandala_number), None)
+        if not m_info:
+            return jsonify({'success': False, 'error': 'Mandala not found.'}), 404
+
+        if not current_user.is_admin() and (not current_user.is_charana_unlocked(charana) or not m_info.get('is_accessible')):
+            return jsonify({'success': False, 'error': 'You do not have access to this Mandala yet.'}), 403
+
+        if m_info.get('is_completed'):
+            return jsonify({'success': False, 'error': 'Completed Mandalas cannot be reinitiated.'}), 400
+
+        now = datetime.utcnow()
+        current_att = _get_or_create_active_attempt(
+            current_user, charana, mandala_number, started_at=m_info.get('started_at') or now
+        )
+        current_att.status = 'incomplete'
+        current_att.ended_at = now
+        current_att.incomplete_reason = reason or 'Reinitiated by Sadhaka during Mandala period.'
+
+        if current_att.vow_id:
+            vow = MandalaSadhanaRegistration.query.get(current_att.vow_id)
+            if vow:
+                vow.status = 'incomplete'
+        else:
+            MandalaSadhanaRegistration.query.filter_by(
+                user_id=current_user.id, charana=charana, mandala_number=mandala_number, status='active'
+            ).update({'status': 'incomplete'})
+
+        new_att = MandalaAttempt(
+            user_id=current_user.id,
+            charana=charana,
+            mandala_number=mandala_number,
+            attempt_number=current_att.attempt_number + 1,
+            status='in_progress',
+            started_at=now
+        )
+        db.session.add(new_att)
+        _sync_legacy_user_mandala_state(current_user, charana, mandala_number, started_at=now, clear_completed=True)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': f'Mandala {mandala_number} reinitiated (Attempt #{new_att.attempt_number}). Previous attempt has been logged.',
+            'incomplete_log': current_att.to_dict(),
+            'new_attempt': new_att.to_dict()
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/sadhana/charana/submit', methods=['POST'])
+@login_required
+def api_submit_charana():
+    """Sadhaka submits Charana completion after completing the minimum required 3 Mandalas."""
+    try:
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+        charana = (data.get('charana') or 'purva').lower().strip()
+        journey_summary = (data.get('journey_summary') or '').strip()
+        experiences = (data.get('experiences') or '').strip()
+        transformation_notes = (data.get('transformation_notes') or '').strip()
+
+        if charana not in CHARANA_PADDHATI_META:
+            return jsonify({'success': False, 'error': 'Invalid Charana.'}), 400
+        if not journey_summary or not experiences or not transformation_notes:
+            return jsonify({'success': False, 'error': 'Please provide your Sadhana journey, experiences, and transformation details.'}), 400
+
+        if not current_user.is_admin() and not current_user.is_charana_unlocked(charana):
+            return jsonify({'success': False, 'error': 'This Charana is not unlocked yet.'}), 403
+
+        if not current_user.is_admin() and not current_user.are_mandalas_completed(charana):
+            return jsonify({'success': False, 'error': 'Please complete the minimum 3 required Mandalas in this Charana before submitting.'}), 400
+
+        existing_pending = CharanaSubmission.query.filter_by(
+            user_id=current_user.id, charana=charana, status='pending'
+        ).first()
+        if existing_pending:
+            return jsonify({'success': False, 'error': 'A submission for this Charana is already awaiting Guruji review.'}), 400
+
+        existing_approved = CharanaSubmission.query.filter_by(
+            user_id=current_user.id, charana=charana, status='approved'
+        ).first()
+        if existing_approved:
+            return jsonify({'success': False, 'error': 'This Charana has already been approved and completed.'}), 400
+
+        mandalas = current_user.get_charana_mandalas(charana)
+        completed_count = sum(1 for m in mandalas if m.get('is_completed'))
+
+        submission = CharanaSubmission(
+            user_id=current_user.id,
+            charana=charana,
+            completed_mandalas_count=completed_count,
+            journey_summary=journey_summary,
+            experiences=experiences,
+            transformation_notes=transformation_notes,
+            status='pending',
+            submitted_at=datetime.utcnow()
+        )
+        db.session.add(submission)
+        db.session.flush()
+
+        notify_admins_charana_submitted(current_user, submission, commit=False)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': f'{CHARANA_PADDHATI_META[charana]["title"]} submitted for Guruji / Administrator review!',
+            'submission': submission.to_dict()
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/sadhana/queries', methods=['GET', 'POST'])
+@login_required
+def api_sadhana_queries():
+    """List or raise contextual Sadhana queries during a Mandala period."""
+    if request.method == 'GET':
+        charana = (request.args.get('charana') or '').lower().strip()
+        mandala_num = request.args.get('mandala_number', type=int)
+
+        if current_user.is_admin() and request.args.get('all') == '1':
+            q = SadhanaQuery.query
+        else:
+            q = SadhanaQuery.query.filter_by(user_id=current_user.id)
+
+        if charana:
+            q = q.filter_by(charana=charana)
+        if mandala_num:
+            q = q.filter_by(mandala_number=mandala_num)
+
+        items = q.order_by(SadhanaQuery.created_at.desc()).all()
+        if not current_user.is_admin():
+            try:
+                SadhanaQuery.query.filter_by(user_id=current_user.id, is_read_by_user=False).update({'is_read_by_user': True})
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+
+        return jsonify({'success': True, 'queries': [item.to_dict() for item in items]})
+
+    try:
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+        question = (data.get('question') or data.get('message') or '').strip()
+        if not question:
+            return jsonify({'success': False, 'error': 'Query text cannot be empty.'}), 400
+
+        charana = (data.get('charana') or '').lower().strip() or None
+        mandala_number = int(data['mandala_number']) if data.get('mandala_number') else None
+        subject = (data.get('subject') or '').strip() or None
+
+        attempt_id = None
+        if charana and mandala_number:
+            att = MandalaAttempt.query.filter_by(
+                user_id=current_user.id, charana=charana, mandala_number=mandala_number, status='in_progress'
+            ).order_by(MandalaAttempt.id.desc()).first()
+            attempt_id = att.id if att else None
+
+        q_obj = SadhanaQuery(
+            user_id=current_user.id,
+            charana=charana,
+            mandala_number=mandala_number,
+            attempt_id=attempt_id,
+            subject=subject,
+            question=question,
+            status='open',
+            is_read_by_admin=False,
+            is_read_by_user=True,
+            created_at=datetime.utcnow()
+        )
+        db.session.add(q_obj)
+        db.session.flush()
+
+        notify_admins_sadhana_query(current_user, q_obj, commit=False)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': 'Your query has been submitted and an alert has been sent to Guruji / Administration.',
+            'query': q_obj.to_dict()
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/notifications', methods=['GET'])
+@login_required
+def api_get_notifications():
+    """Fetch in-app notifications for current Admin or Sadhaka."""
+    try:
+        if current_user.is_admin():
+            items = AppNotification.query.filter_by(recipient_role='admin').order_by(AppNotification.created_at.desc()).limit(25).all()
+            unread_count = AppNotification.query.filter_by(recipient_role='admin', is_read=False).count()
+        else:
+            items = AppNotification.query.filter_by(
+                recipient_role='user', recipient_id=current_user.id
+            ).order_by(AppNotification.created_at.desc()).limit(25).all()
+            unread_count = AppNotification.query.filter_by(
+                recipient_role='user', recipient_id=current_user.id, is_read=False
+            ).count()
+        return jsonify({
+            'success': True,
+            'unread_count': unread_count,
+            'notifications': [n.to_dict() for n in items]
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'unread_count': 0, 'notifications': [], 'error': str(e)})
+
+
+@app.route('/api/notifications/mark-read', methods=['POST'])
+@login_required
+def api_mark_notifications_read():
+    """Mark one or all notifications as read for current Admin or Sadhaka."""
+    try:
+        data = request.get_json(silent=True) or {}
+        notif_id = data.get('id')
+        if current_user.is_admin():
+            q = AppNotification.query.filter_by(recipient_role='admin', is_read=False)
+            if notif_id:
+                q = q.filter_by(id=int(notif_id))
+            q.update({'is_read': True})
+        else:
+            q = AppNotification.query.filter_by(recipient_role='user', recipient_id=current_user.id, is_read=False)
+            if notif_id:
+                q = q.filter_by(id=int(notif_id))
+            q.update({'is_read': True})
+        db.session.commit()
+        return jsonify({'success': True})
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -1182,39 +1968,47 @@ def send_chat_message():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/chat/history', methods=['GET'])
-@login_required
 def get_chat_history():
     try:
+        if not current_user.is_authenticated:
+            return jsonify({'success': True, 'messages': []})
+
         messages = ChatMessage.query.filter(
             db.or_(
                 ChatMessage.sender_id == current_user.id,
                 ChatMessage.recipient_id == current_user.id
             )
-        ).order_by(ChatMessage.created_at.asc()).all()
+        ).order_by(ChatMessage.timestamp.asc()).all()
 
-        serialized = [{
-            'id': m.id,
-            'message': m.message,
-            'content': m.message,
-            'is_admin': m.is_admin_message,
-            'is_from_admin': m.is_admin_message,
-            'created_at': m.created_at.strftime('%Y-%m-%d %H:%M'),
-            'timestamp': m.timestamp.isoformat(),
-            'is_read': m.is_read
-        } for m in messages]
+        serialized = []
+        for m in messages:
+            ts = m.timestamp
+            ts_iso = ts.isoformat() if hasattr(ts, 'isoformat') else str(ts or '')
+            ts_formatted = ts.strftime('%Y-%m-%d %H:%M') if hasattr(ts, 'strftime') else str(ts or '')
+            serialized.append({
+                'id': m.id,
+                'message': m.message,
+                'content': m.message,
+                'is_admin': bool(m.is_from_admin),
+                'is_from_admin': bool(m.is_from_admin),
+                'created_at': ts_formatted,
+                'timestamp': ts_iso,
+                'is_read': bool(m.is_read)
+            })
 
         return jsonify({
             'success': True,
             'messages': serialized
         })
     except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        return jsonify({'success': True, 'messages': []})
 
 @app.route('/api/chat/mark-read', methods=['POST'])
 @app.route('/api/admin/chat/mark-read', methods=['POST'])
-@login_required
 def mark_messages_read():
     try:
+        if not current_user.is_authenticated:
+            return jsonify({'success': True})
         data = request.get_json(silent=True) or {}
         user_id = data.get('user_id')
         if current_user.is_admin() and user_id:
@@ -1228,16 +2022,19 @@ def mark_messages_read():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/chat/unread-count', methods=['GET'])
-@login_required
 def get_chat_unread_count():
     try:
+        if not current_user.is_authenticated:
+            return jsonify({'success': True, 'unread_count': 0})
         if current_user.is_admin():
-            count = ChatMessage.query.filter_by(is_admin_message=False, is_read=False).count()
+            count = ChatMessage.query.filter_by(is_from_admin=False, is_read=False).count()
+            count += SadhanaQuery.query.filter_by(is_read_by_admin=False).count()
         else:
-            count = ChatMessage.query.filter_by(recipient_id=current_user.id, is_admin_message=True, is_read=False).count()
+            count = ChatMessage.query.filter_by(recipient_id=current_user.id, is_from_admin=True, is_read=False).count()
+            count += SadhanaQuery.query.filter_by(user_id=current_user.id, is_read_by_user=False).count()
         return jsonify({'success': True, 'unread_count': count})
     except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        return jsonify({'success': True, 'unread_count': 0})
 
 @app.route('/chat')
 @login_required
@@ -1544,7 +2341,14 @@ def internal_error(error):
     except Exception:
         pass
     import traceback
-    traceback.print_exc(file=sys.stderr)
+    orig = getattr(error, 'original_exception', error)
+    err_msg = "".join(traceback.format_exception(type(orig), orig, orig.__traceback__)) if hasattr(orig, '__traceback__') else str(orig)
+    try:
+        with open('scratch/error.log', 'w', encoding='utf-8') as f:
+            f.write(err_msg)
+    except Exception:
+        pass
+    print("500 ERROR CAUGHT:\n", err_msg, file=sys.stderr)
     return render_template('500.html', page_title='Internal Server Error - Bhairava Anugraha'), 500
 @app.after_request
 def apply_security_headers(response):

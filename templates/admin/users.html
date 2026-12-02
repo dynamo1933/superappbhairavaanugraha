@@ -1628,13 +1628,11 @@
                                 <div class="seeker-identity-info">
                                     <div class="seeker-name-headline">
                                         <h3 class="seeker-fullname-txt">{{ user.full_name or user.username }}</h3>
-                                        {% if user.spiritual_name %}
-                                            <span class="seeker-spiritual-alias">({{ user.spiritual_name }})</span>
-                                        {% endif %}
                                     </div>
                                     <div class="seeker-meta-tags">
                                         <span class="seeker-username-pill">@{{ user.username }}</span>
                                         <span><i class="fas fa-envelope" style="opacity: 0.7;"></i> {{ user.email }}</span>
+                                        {% if user.phone %}<span><i class="fas fa-phone" style="opacity: 0.7;"></i> {{ user.phone }}</span>{% endif %}
                                     </div>
                                 </div>
 
@@ -1724,6 +1722,15 @@
                                         </span>
                                     </div>
                                 </div>
+                                <div class="detail-pill-box">
+                                    <i class="fas fa-location-dot"></i>
+                                    <div class="detail-pill-texts">
+                                        <span class="detail-pill-label">Location · Level · Lang</span>
+                                        <span class="detail-pill-val">
+                                            {{ ([user.city, user.state, user.country]|select|join(', ')) or user.location or '—' }} · {{ user.practice_level or 'Seeker' }} · {{ user.preferred_language or '—' }}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
 
                             {% if user.purpose %}
@@ -1796,7 +1803,7 @@
                                 </td>
                                 <td>
                                     <span style="color: var(--desk-gold-bright); font-style: italic;">
-                                        {{ user.spiritual_name or '—' }}
+                                        {{ user.practice_level or '—' }}
                                     </span>
                                 </td>
                                 <td>
@@ -1905,6 +1912,93 @@
                     </div>
                 </div>
                 {% endif %}
+
+                <!-- 0. CHARANA SUBMISSIONS QUEUE (GURUJI REVIEW) -->
+                <div class="desk-sidebar-card" style="border: 1px solid rgba(212, 166, 74, 0.45);">
+                    <div class="sidebar-card-header requests-theme">
+                        <h3>
+                            <i class="fas fa-om"></i>
+                            <span>Charana Submissions</span>
+                        </h3>
+                        <span class="sidebar-badge">{{ pending_charana_submissions|length if pending_charana_submissions else 0 }} Pending</span>
+                    </div>
+                    <div class="requests-queue-list">
+                        {% if pending_charana_submissions %}
+                            {% for sub in pending_charana_submissions %}
+                            <div class="request-queue-item" id="charana-sub-card-{{ sub.id }}">
+                                <div class="req-user-headline">
+                                    <div class="req-avatar-mini">
+                                        {{ (sub.user.full_name or sub.user.username)[:1].upper() if sub.user else '?' }}
+                                    </div>
+                                    <div>
+                                        <div class="req-user-name">{{ sub.user.full_name or sub.user.username if sub.user else 'Sadhak' }}</div>
+                                        <div style="font-size: 0.75rem; color: var(--desk-muted);">{{ sub.charana|replace('_', ' ')|title }} · {{ sub.completed_mandalas_count }} Mandalas</div>
+                                    </div>
+                                </div>
+                                <div style="font-size:0.78rem; color:var(--desk-paper-dim); margin:6px 0;">
+                                    {{ sub.journey_summary[:110] }}{% if sub.journey_summary|length > 110 %}...{% endif %}
+                                </div>
+                                <div class="req-btn-row">
+                                    <button type="button" class="btn-req-action approve" onclick="openCharanaDecisionModal({{ sub.id }}, '{{ (sub.user.full_name or sub.user.username)|e }}', '{{ sub.charana|replace('_', ' ')|title }}', {{ sub.journey_summary|tojson }}, {{ sub.experiences|tojson }}, {{ sub.transformation_notes|tojson }})">
+                                        <i class="fas fa-gavel"></i> Review &amp; Decide
+                                    </button>
+                                    <a href="/auth/admin/users/{{ sub.user_id }}#charana-submissions-section" class="btn-req-action" style="text-decoration:none; background:rgba(212,166,74,0.12); color:#f0d48a; border:1px solid rgba(212,166,74,0.35);">
+                                        <i class="fas fa-user"></i> Profile
+                                    </a>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty-req-state">
+                                <div class="empty-req-icon"><i class="fas fa-check-double"></i></div>
+                                <p>No pending Charana completion submissions.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 0b. SADHAKA QUERIES ALERT QUEUE -->
+                <div class="desk-sidebar-card" style="border: 1px solid rgba(212, 166, 74, 0.35);">
+                    <div class="sidebar-card-header requests-theme">
+                        <h3>
+                            <i class="fas fa-feather-pointed"></i>
+                            <span>Sadhaka Queries</span>
+                        </h3>
+                        <span class="sidebar-badge">{{ open_sadhana_queries|length if open_sadhana_queries else 0 }} Open</span>
+                    </div>
+                    <div class="requests-queue-list">
+                        {% if open_sadhana_queries %}
+                            {% for sq in open_sadhana_queries %}
+                            <div class="request-queue-item" id="sadhana-query-card-{{ sq.id }}">
+                                <div class="req-user-headline">
+                                    <div class="req-avatar-mini">
+                                        {{ (sq.user.full_name or sq.user.username)[:1].upper() if sq.user else '?' }}
+                                    </div>
+                                    <div>
+                                        <div class="req-user-name">{{ sq.user.full_name or sq.user.username if sq.user else 'Sadhak' }}</div>
+                                        <div style="font-size: 0.74rem; color: var(--desk-gold-bright);">
+                                            {{ (sq.charana or 'General')|replace('_', ' ')|title }}{% if sq.mandala_number %} · M{{ sq.mandala_number }}{% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="font-size:0.78rem; color:var(--desk-paper-dim); margin:6px 0;">
+                                    "{{ sq.question[:120] }}{% if sq.question|length > 120 %}...{% endif %}"
+                                </div>
+                                <div class="req-btn-row">
+                                    <button type="button" class="btn-req-action approve" onclick="openQueryReplyModal({{ sq.id }}, '{{ (sq.user.full_name or sq.user.username)|e }}', {{ sq.question|tojson }})">
+                                        <i class="fas fa-reply"></i> Reply
+                                    </button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty-req-state">
+                                <div class="empty-req-icon"><i class="fas fa-check-double"></i></div>
+                                <p>All Sadhaka queries answered.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
 
                 <!-- 1. STAGE ACCESS REQUEST QUEUE -->
                 <div class="desk-sidebar-card">
@@ -2043,6 +2137,67 @@
             <button type="button" class="btn-sacred-gold" id="btnAdminSavePassword" onclick="saveAdminPassword()">
                 <i class="fas fa-save"></i> Save &amp; Resolve
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- CHARANA SUBMISSION DECISION MODAL -->
+<div class="modal-overlay" id="charanaDecisionModal" role="dialog" aria-modal="true">
+    <div class="modal-box" style="max-width:600px;">
+        <div class="modal-box-header">
+            <h3><i class="fas fa-om"></i> Review Charana Submission</h3>
+            <button type="button" class="modal-close-btn" onclick="document.getElementById('charanaDecisionModal').classList.remove('active')">×</button>
+        </div>
+        <div class="modal-box-body" style="max-height:70vh; overflow-y:auto;">
+            <input type="hidden" id="decSubId" />
+            <div style="margin-bottom:10px; font-size:0.9rem; color:var(--desk-gold-bright);">
+                <strong id="decSeekerName"></strong> — <span id="decCharanaName"></span>
+            </div>
+            <div style="background:rgba(14,10,18,0.75); border:1px solid rgba(212,166,74,0.22); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.84rem; color:#e9dfc8;">
+                <div><strong style="color:#f0d48a;">Journey:</strong> <span id="decJourney"></span></div>
+                <div style="margin-top:6px;"><strong style="color:#f0d48a;">Experiences:</strong> <span id="decExperiences"></span></div>
+                <div style="margin-top:6px;"><strong style="color:#f0d48a;">Transformation:</strong> <span id="decTransformation"></span></div>
+            </div>
+            <div style="margin-bottom:10px;">
+                <label style="display:block; font-size:0.82rem; color:var(--desk-paper-dim); margin-bottom:4px;">Guruji's Decision</label>
+                <select id="decStatusSelect" class="command-select" style="width:100%;">
+                    <option value="approved">Approve &amp; Mark Charana Completed (Unlock Next Charana)</option>
+                    <option value="revision_requested">Request Further Practice / Guidance</option>
+                    <option value="rejected">Decline</option>
+                </select>
+            </div>
+            <div style="margin-bottom:10px;">
+                <label style="display:block; font-size:0.82rem; color:var(--desk-paper-dim); margin-bottom:4px;">Decision Communication to Sadhaka</label>
+                <textarea id="decNotesInput" rows="3" class="command-search-input" style="width:100%; border-radius:8px; padding:8px 10px; background:rgba(14,10,6,0.8); border:1px solid var(--desk-gold-border); color:#fff;" placeholder="Enter Guruji's blessing, feedback, or decision message..."></textarea>
+            </div>
+            <div>
+                <label style="display:block; font-size:0.82rem; color:var(--desk-paper-dim); margin-bottom:4px;">Subsequent Sadhana Paddhati Details</label>
+                <textarea id="decNextPaddhatiInput" rows="3" class="command-search-input" style="width:100%; border-radius:8px; padding:8px 10px; background:rgba(14,10,6,0.8); border:1px solid var(--desk-gold-border); color:#fff;" placeholder="Specify instructions/mantras/disciplines for the next Charana..."></textarea>
+            </div>
+        </div>
+        <div class="modal-box-footer">
+            <button type="button" class="btn-sacred-dark" onclick="document.getElementById('charanaDecisionModal').classList.remove('active')">Cancel</button>
+            <button type="button" class="btn-sacred-gold" onclick="submitCharanaDecision()"><i class="fas fa-paper-plane"></i> Communicate Decision</button>
+        </div>
+    </div>
+</div>
+
+<!-- SADHAKA QUERY REPLY MODAL -->
+<div class="modal-overlay" id="queryReplyModal" role="dialog" aria-modal="true">
+    <div class="modal-box" style="max-width:540px;">
+        <div class="modal-box-header">
+            <h3><i class="fas fa-feather-pointed"></i> Reply to Sadhaka Query</h3>
+            <button type="button" class="modal-close-btn" onclick="document.getElementById('queryReplyModal').classList.remove('active')">×</button>
+        </div>
+        <div class="modal-box-body">
+            <input type="hidden" id="replyQueryId" />
+            <div style="margin-bottom:8px; font-weight:700; color:var(--desk-gold-bright);" id="replySeekerName"></div>
+            <div id="replyQuestionText" style="background:rgba(14,10,18,0.75); border:1px solid rgba(212,166,74,0.22); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.86rem; color:#e9dfc8;"></div>
+            <textarea id="replyTextInput" rows="4" class="command-search-input" style="width:100%; border-radius:8px; padding:8px 10px; background:rgba(14,10,6,0.8); border:1px solid var(--desk-gold-border); color:#fff;" placeholder="Write blessed guidance / clarification..."></textarea>
+        </div>
+        <div class="modal-box-footer">
+            <button type="button" class="btn-sacred-dark" onclick="document.getElementById('queryReplyModal').classList.remove('active')">Cancel</button>
+            <button type="button" class="btn-sacred-gold" onclick="submitQueryReply()"><i class="fas fa-paper-plane"></i> Send Guidance</button>
         </div>
     </div>
 </div>
@@ -2882,5 +3037,65 @@ document.addEventListener('keydown', function(e) {
         document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
     }
 });
+
+function openCharanaDecisionModal(subId, seekerName, charanaName, journey, experiences, transformation) {
+    document.getElementById('decSubId').value = subId;
+    document.getElementById('decSeekerName').textContent = seekerName;
+    document.getElementById('decCharanaName').textContent = charanaName;
+    document.getElementById('decJourney').textContent = journey || '';
+    document.getElementById('decExperiences').textContent = experiences || '';
+    document.getElementById('decTransformation').textContent = transformation || '';
+    document.getElementById('decNotesInput').value = '';
+    document.getElementById('decNextPaddhatiInput').value = '';
+    document.getElementById('charanaDecisionModal').classList.add('active');
+}
+
+function submitCharanaDecision() {
+    const subId = document.getElementById('decSubId').value;
+    const csrf = document.querySelector('input[name="csrf_token"]')?.value || '';
+    fetch(`/auth/admin/charana-submission/${subId}/decide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({
+            decision: document.getElementById('decStatusSelect').value,
+            guruji_decision_notes: document.getElementById('decNotesInput').value,
+            subsequent_paddhati_details: document.getElementById('decNextPaddhatiInput').value
+        })
+    }).then(r => r.json()).then(d => {
+        if (d.success) {
+            showToast(d.message, 'success');
+            document.getElementById('charanaDecisionModal').classList.remove('active');
+            setTimeout(() => location.reload(), 900);
+        } else {
+            showToast(d.message || 'Could not save decision.', 'error');
+        }
+    }).catch(() => showToast('Network error.', 'error'));
+}
+
+function openQueryReplyModal(queryId, seekerName, questionText) {
+    document.getElementById('replyQueryId').value = queryId;
+    document.getElementById('replySeekerName').textContent = seekerName;
+    document.getElementById('replyQuestionText').textContent = questionText || '';
+    document.getElementById('replyTextInput').value = '';
+    document.getElementById('queryReplyModal').classList.add('active');
+}
+
+function submitQueryReply() {
+    const queryId = document.getElementById('replyQueryId').value;
+    const csrf = document.querySelector('input[name="csrf_token"]')?.value || '';
+    fetch(`/auth/admin/query/${queryId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ reply: document.getElementById('replyTextInput').value })
+    }).then(r => r.json()).then(d => {
+        if (d.success) {
+            showToast(d.message, 'success');
+            document.getElementById('queryReplyModal').classList.remove('active');
+            setTimeout(() => location.reload(), 900);
+        } else {
+            showToast(d.message || 'Could not send reply.', 'error');
+        }
+    }).catch(() => showToast('Network error.', 'error'));
+}
 </script>
 {% endblock %}

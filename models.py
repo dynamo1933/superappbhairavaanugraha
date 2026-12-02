@@ -85,6 +85,7 @@ class User(UserMixin, db.Model):
     pratham_charana_diksha_started_at = db.Column(db.DateTime, nullable=True)
     dutiya_charana_started_at = db.Column(db.DateTime, nullable=True)
     tritiya_charana_started_at = db.Column(db.DateTime, nullable=True)
+    approval_notes = db.Column(db.Text, nullable=True)
     
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -311,6 +312,530 @@ class User(UserMixin, db.Model):
             'duration_days': self.get_stage_duration_days(stage_number)
         }
     
+    # =========================================================================
+    # CHARANA & DYNAMIC MANDALA PROGRESSION SYSTEM (48-Day Discipline Rule)
+    # =========================================================================
+    def get_charana_mandalas(self, charana):
+        """
+        Returns all mandalas for a given charana ('purva', 'pratham', 'dutiya', 'tritiya').
+        Guarantees minimum 3 mandalas (Mandala 1, 2, 3) + any extra custom mandalas added by Admin.
+        Calculates days_elapsed and days_remaining based on the 48-day discipline rule.
+        """
+        now = datetime.utcnow()
+        charana = (charana or 'purva').lower().strip()
+
+        # Base 3 Mandalas definition per Charana
+        base_configs = {
+            'purva': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 1,
+                    'title': 'Mandala 1 · Inception & Dawn',
+                    'duration_days': 48,
+                    'essence': 'Asana Siddhi & Prana Stillness',
+                    'image': '/static/images/stage_headers/mandala_1_header.jpg',
+                    'is_accessible': True,  # Purva 1 is open to all seekers
+                    'is_completed': self.is_stage_completed(1),
+                    'started_at': self.mandala_1_started_at or self.created_at,
+                    'completed_at': self.mandala_1_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 2,
+                    'title': 'Mandala 2 · Divine Deepening',
+                    'duration_days': 48,
+                    'essence': 'Internal Purification & Spanda',
+                    'image': '/static/images/stage_headers/mandala_2_header.jpg',
+                    'is_accessible': self.is_admin() or bool(self.mandala_2_access),
+                    'is_completed': self.is_stage_completed(2),
+                    'started_at': self.mandala_2_started_at,
+                    'completed_at': self.mandala_2_completed_at
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 3,
+                    'title': 'Mandala 3 · Purva Charan Completion',
+                    'duration_days': 48,
+                    'essence': 'Foundational Mastery & Grounding',
+                    'image': '/static/images/stage_headers/mandala_3_header.jpg',
+                    'is_accessible': self.is_admin() or bool(self.mandala_3_access),
+                    'is_completed': self.is_stage_completed(3),
+                    'started_at': self.mandala_3_started_at,
+                    'completed_at': self.mandala_3_completed_at
+                }
+            ],
+            'pratham': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 7,
+                    'title': 'Mandala 1 · Pratham Charana Inception',
+                    'duration_days': 48,
+                    'essence': 'Guru Sankalpa & Lineage Transmission',
+                    'image': '/static/images/pratam_charana_header.jpg',
+                    'is_accessible': self.is_admin() or bool(self.pratham_charana_diksha_access),
+                    'is_completed': self.is_stage_completed(7),
+                    'started_at': self.pratham_charana_diksha_started_at,
+                    'completed_at': self.pratham_charana_diksha_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 72,
+                    'title': 'Mandala 2 · Pratham Charana Deepening',
+                    'duration_days': 48,
+                    'essence': 'Anusthana Sthirata & Mantra Absorption',
+                    'image': '/static/images/pratam_charana_header.jpg',
+                    'is_accessible': self.is_admin() or (bool(self.pratham_charana_diksha_access) and self.is_stage_completed(7)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 73,
+                    'title': 'Mandala 3 · Pratham Charana Purnata',
+                    'duration_days': 48,
+                    'essence': 'Lineage Siddhi & Foundational Diksha Completion',
+                    'image': '/static/images/pratam_charana_header.jpg',
+                    'is_accessible': self.is_admin() or (bool(self.pratham_charana_diksha_access) and self.is_stage_completed(7)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                }
+            ],
+            'rudraksha_8': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 4,
+                    'title': 'Mandala 1 · 8 Mukhi Ashta Murti Invocation',
+                    'duration_days': 48,
+                    'essence': 'Obstacle Dissolution & Grounding',
+                    'image': '/static/images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg',
+                    'is_accessible': self.is_admin() or bool(self.rudraksha_8_mukhi_access),
+                    'is_completed': self.is_stage_completed(4),
+                    'started_at': self.rudraksha_8_mukhi_started_at,
+                    'completed_at': self.rudraksha_8_mukhi_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 42,
+                    'title': 'Mandala 2 · 8 Mukhi Tapasya Deepening',
+                    'duration_days': 48,
+                    'essence': 'Pranic Stability & Vighna Nashana',
+                    'image': '/static/images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.rudraksha_8_mukhi_access) and self.is_stage_completed(4)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 43,
+                    'title': 'Mandala 3 · 8 Mukhi Bhairava Grounding',
+                    'duration_days': 48,
+                    'essence': 'Kala Bhairava Protective Seal',
+                    'image': '/static/images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.rudraksha_8_mukhi_access) and self.is_stage_completed(4)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                }
+            ],
+            'rudraksha_11': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 5,
+                    'title': 'Mandala 1 · 11 Mukhi Ekadasha Rudra Awakening',
+                    'duration_days': 48,
+                    'essence': 'Fearlessness & Psychic Protection',
+                    'image': '/static/images/rudraksha/rudrakha_11_mukhi.jpeg',
+                    'is_accessible': self.is_admin() or bool(self.rudraksha_11_mukhi_access),
+                    'is_completed': self.is_stage_completed(5),
+                    'started_at': self.rudraksha_11_mukhi_started_at,
+                    'completed_at': self.rudraksha_11_mukhi_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 52,
+                    'title': 'Mandala 2 · 11 Mukhi Prana Fortification',
+                    'duration_days': 48,
+                    'essence': 'Ten Directional Shield & Subtle Channel Alignment',
+                    'image': '/static/images/rudraksha/rudrakha_11_mukhi.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.rudraksha_11_mukhi_access) and self.is_stage_completed(5)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 53,
+                    'title': 'Mandala 3 · 11 Mukhi Supreme Psychic Protection',
+                    'duration_days': 48,
+                    'essence': 'Indestructible Armor of Consciousness',
+                    'image': '/static/images/rudraksha/rudrakha_11_mukhi.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.rudraksha_11_mukhi_access) and self.is_stage_completed(5)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                }
+            ],
+            'dutiya': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 8,
+                    'title': 'Mandala 1 · Dutiya Charana Deep Antar-Sadhana',
+                    'duration_days': 48,
+                    'essence': 'Inner Mouna & Cave of the Heart',
+                    'image': '/static/images/bhairava_black.jpg',
+                    'is_accessible': self.is_admin() or bool(self.dutiya_charana_access),
+                    'is_completed': self.is_stage_completed(8),
+                    'started_at': self.dutiya_charana_started_at,
+                    'completed_at': self.dutiya_charana_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 82,
+                    'title': 'Mandala 2 · Dutiya Charana Mouna & Stillness',
+                    'duration_days': 48,
+                    'essence': 'Dissolution of Vaikhari & Awakening of Madhyama',
+                    'image': '/static/images/bhairava_black.jpg',
+                    'is_accessible': self.is_admin() or (bool(self.dutiya_charana_access) and self.is_stage_completed(8)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 83,
+                    'title': 'Mandala 3 · Dutiya Charana Spanda Realization',
+                    'duration_days': 48,
+                    'essence': 'Pashyanti Vision & Divine Heart Space',
+                    'image': '/static/images/bhairava_black.jpg',
+                    'is_accessible': self.is_admin() or (bool(self.dutiya_charana_access) and self.is_stage_completed(8)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                }
+            ],
+            'rudraksha_14': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 6,
+                    'title': 'Mandala 1 · 14 Mukhi Deva Mani Gateway',
+                    'duration_days': 48,
+                    'essence': 'Ajna Awakening & Direct Lineage Eye',
+                    'image': '/static/images/rudraksha/rudarakha_14_muki.jpeg',
+                    'is_accessible': self.is_admin() or bool(self.rudraksha_14_mukhi_access),
+                    'is_completed': self.is_stage_completed(6),
+                    'started_at': self.rudraksha_14_mukhi_started_at,
+                    'completed_at': self.rudraksha_14_mukhi_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 62,
+                    'title': 'Mandala 2 · 14 Mukhi Third Eye Illumination',
+                    'duration_days': 48,
+                    'essence': 'Subtle Drishti & Awakening of the Inner Eye',
+                    'image': '/static/images/rudraksha/rudarakha_14_muki.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.rudraksha_14_mukhi_access) and self.is_stage_completed(6)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 63,
+                    'title': 'Mandala 3 · 14 Mukhi Ajna Siddhi & Intuition',
+                    'duration_days': 48,
+                    'essence': 'Unclouded Witness Consciousness',
+                    'image': '/static/images/rudraksha/rudarakha_14_muki.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.rudraksha_14_mukhi_access) and self.is_stage_completed(6)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                }
+            ],
+            'tritiya': [
+                {
+                    'mandala_number': 1,
+                    'stage_id': 9,
+                    'title': 'Mandala 1 · Tritiya Charana Sahaja Samadhi',
+                    'duration_days': 48,
+                    'essence': 'Spontaneous Natural Awakening & Supreme Union',
+                    'image': '/static/images/bhairava_eight_hands.jpeg',
+                    'is_accessible': self.is_admin() or bool(self.tritiya_charana_access),
+                    'is_completed': self.is_stage_completed(9),
+                    'started_at': self.tritiya_charana_started_at,
+                    'completed_at': self.tritiya_charana_completed_at
+                },
+                {
+                    'mandala_number': 2,
+                    'stage_id': 92,
+                    'title': 'Mandala 2 · Tritiya Charana Non-Dual Drishti',
+                    'duration_days': 48,
+                    'essence': 'Perception of Living Cosmic Vibration',
+                    'image': '/static/images/bhairava_eight_hands.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.tritiya_charana_access) and self.is_stage_completed(9)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                },
+                {
+                    'mandala_number': 3,
+                    'stage_id': 93,
+                    'title': 'Mandala 3 · Tritiya Charana Sarvam Bhairava Swaroopam',
+                    'duration_days': 48,
+                    'essence': 'Supreme Realization of Infinite Light & Mahasamadhi',
+                    'image': '/static/images/bhairava_eight_hands.jpeg',
+                    'is_accessible': self.is_admin() or (bool(self.tritiya_charana_access) and self.is_stage_completed(9)),
+                    'is_completed': False,
+                    'started_at': None,
+                    'completed_at': None
+                }
+            ]
+        }
+
+        mandalas = [dict(m) for m in base_configs.get(charana, base_configs['purva'])]
+
+        # Load extra custom mandalas added by Admin for this user and charana
+        try:
+            custom_items = UserCustomMandala.query.filter_by(user_id=self.id, charana=charana).order_by(UserCustomMandala.mandala_number.asc()).all()
+            existing_numbers = {m['mandala_number'] for m in mandalas}
+            for c in custom_items:
+                c_dict = {
+                    'custom_id': c.id,
+                    'mandala_number': c.mandala_number,
+                    'stage_id': c.id + 1000,  # distinct identifier for custom stages
+                    'title': c.title,
+                    'duration_days': c.duration_days or 48,
+                    'essence': c.essence or 'Special Anusthana & Spiritual Deepening',
+                    'image': c.image_url or '/static/images/logo.jpeg',
+                    'is_accessible': self.is_admin() or bool(c.is_accessible),
+                    'is_completed': bool(c.is_completed),
+                    'started_at': c.started_at,
+                    'completed_at': c.completed_at,
+                    'is_custom': True
+                }
+                if c.mandala_number in existing_numbers:
+                    # Update base with custom attributes if overridden
+                    for idx, m in enumerate(mandalas):
+                        if m['mandala_number'] == c.mandala_number:
+                            mandalas[idx].update(c_dict)
+                            break
+                else:
+                    mandalas.append(c_dict)
+        except Exception:
+            pass
+
+        # Sort cleanly by mandala_number
+        mandalas.sort(key=lambda x: x['mandala_number'])
+
+        # Hydrate attempt lifecycle & mapped vows when persisted user exists
+        attempts_by_num = {}
+        vows_by_num = {}
+        if self.id:
+            try:
+                attempts = MandalaAttempt.query.filter_by(
+                    user_id=self.id, charana=charana
+                ).order_by(MandalaAttempt.attempt_number.asc(), MandalaAttempt.id.asc()).all()
+                for att in attempts:
+                    attempts_by_num.setdefault(att.mandala_number, []).append(att)
+            except Exception:
+                attempts_by_num = {}
+
+            try:
+                vows = MandalaSadhanaRegistration.query.filter_by(
+                    user_id=self.id, charana=charana
+                ).order_by(MandalaSadhanaRegistration.id.desc()).all()
+                for v in vows:
+                    if v.mandala_number is not None and v.mandala_number not in vows_by_num:
+                        vows_by_num[v.mandala_number] = v
+            except Exception:
+                vows_by_num = {}
+
+        # Calculate 48-day duration, attempt state, vows & countdowns for each mandala
+        for m in mandalas:
+            m_num = m['mandala_number']
+            m_attempts = attempts_by_num.get(m_num, [])
+            incomplete_attempts = [a for a in m_attempts if a.status == 'incomplete']
+            latest_attempt = m_attempts[-1] if m_attempts else None
+            linked_vow = vows_by_num.get(m_num)
+
+            if latest_attempt:
+                m['attempt_id'] = latest_attempt.id
+                m['attempt_number'] = latest_attempt.attempt_number
+                m['attempt_status'] = latest_attempt.status
+                m['experience_text'] = latest_attempt.experience_text
+                if latest_attempt.status == 'completed':
+                    m['is_completed'] = True
+                    m['started_at'] = latest_attempt.started_at
+                    m['completed_at'] = latest_attempt.ended_at
+                elif latest_attempt.status == 'in_progress':
+                    m['is_completed'] = False
+                    m['started_at'] = latest_attempt.started_at
+                    m['completed_at'] = None
+                elif latest_attempt.status == 'incomplete':
+                    m['is_completed'] = False
+                    m['started_at'] = None
+                    m['completed_at'] = None
+            else:
+                m['attempt_id'] = None
+                m['attempt_number'] = 1 if m.get('started_at') or m.get('is_completed') else 0
+                m['attempt_status'] = 'completed' if m.get('is_completed') else ('in_progress' if m.get('started_at') else 'not_started')
+                m['experience_text'] = None
+
+            m['incomplete_attempts_count'] = len(incomplete_attempts)
+            m['vow_taken'] = bool(linked_vow and linked_vow.status != 'incomplete')
+            m['vow_id'] = linked_vow.id if linked_vow else None
+            m['vow_start_date'] = linked_vow.sadhana_start_date.strftime('%Y-%m-%d') if (linked_vow and linked_vow.sadhana_start_date) else None
+
+            start = m.get('started_at')
+            comp = m.get('completed_at')
+            dur = m.get('duration_days', 48) or 48
+            days_elapsed = 0
+
+            if start:
+                try:
+                    if isinstance(start, str):
+                        for p in ('%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d'):
+                            try:
+                                start = datetime.strptime(start, p)
+                                break
+                            except Exception:
+                                pass
+                    if hasattr(start, 'tzinfo') and start and start.tzinfo:
+                        start = start.replace(tzinfo=None)
+                    
+                    ref_time = comp or now
+                    if hasattr(ref_time, 'tzinfo') and ref_time and ref_time.tzinfo:
+                        ref_time = ref_time.replace(tzinfo=None)
+
+                    days_elapsed = max(0, (ref_time - start).days)
+                except Exception:
+                    days_elapsed = 0
+
+            m['days_elapsed'] = days_elapsed
+            m['days_remaining'] = max(0, dur - days_elapsed) if not m.get('is_completed') else 0
+            m['can_request_next'] = (days_elapsed >= dur) or m.get('is_completed') or self.is_admin()
+            m['can_submit_completion'] = (not m.get('is_completed')) and bool(m.get('is_accessible')) and ((days_elapsed >= dur) or self.is_admin())
+
+        return mandalas
+
+    def are_mandalas_completed(self, charana):
+        """Check if at least the minimum 3 mandalas and all assigned mandalas in a charana are completed."""
+        charana = (charana or 'purva').lower().strip()
+        mandalas = self.get_charana_mandalas(charana)
+        if len(mandalas) < 3:
+            return False
+        return all(m.get('is_completed') for m in mandalas)
+
+    def get_charana_submission(self, charana):
+        """Return latest CharanaSubmission for this user and charana, if any."""
+        if not self.id:
+            return None
+        charana = (charana or 'purva').lower().strip()
+        try:
+            return CharanaSubmission.query.filter_by(
+                user_id=self.id, charana=charana
+            ).order_by(CharanaSubmission.id.desc()).first()
+        except Exception:
+            return None
+
+    def is_charana_approved(self, charana):
+        """Check if Guruji/Admin has approved completion of this charana."""
+        if not self.id:
+            return False
+        charana = (charana or 'purva').lower().strip()
+        try:
+            sub = CharanaSubmission.query.filter_by(
+                user_id=self.id, charana=charana, status='approved'
+            ).first()
+            return sub is not None
+        except Exception:
+            return False
+
+    def is_charana_completed(self, charana):
+        """Charana is marked completed upon Guruji/Admin approval (or admin role)."""
+        if self.is_admin():
+            return True
+        return self.is_charana_approved(charana)
+
+    def is_charana_unlocked(self, charana):
+        """
+        Exploding Charana Gateways:
+        - Purva Charan: Always unlocked post-approval
+        - Subsequent Charanas unlock once the preceding Charana is approved by Guruji/Admin,
+          OR when Admin explicitly bypasses and grants the Charana's access flag.
+        """
+        if self.is_admin():
+            return True
+        charana = (charana or 'purva').lower().strip()
+        if charana == 'purva':
+            return True
+        elif charana == 'pratham':
+            return self.is_charana_completed('purva') or bool(self.pratham_charana_diksha_access)
+        elif charana == 'rudraksha_8':
+            return self.is_charana_completed('pratham') or bool(self.rudraksha_8_mukhi_access)
+        elif charana == 'rudraksha_11':
+            return self.is_charana_completed('rudraksha_8') or bool(self.rudraksha_11_mukhi_access)
+        elif charana == 'dutiya':
+            return self.is_charana_completed('rudraksha_11') or bool(self.dutiya_charana_access)
+        elif charana == 'rudraksha_14':
+            return self.is_charana_completed('dutiya') or bool(self.rudraksha_14_mukhi_access)
+        elif charana == 'tritiya':
+            return self.is_charana_completed('rudraksha_14') or bool(self.tritiya_charana_access)
+        return False
+
+    def can_request_mandala_access(self, charana, mandala_number):
+        """
+        Enforce the 48-day rule:
+        A seeker can request access to the next mandala ONLY after 48 days of being on the current mandala.
+        Admin can provide access anytime.
+        Returns: (can_request: bool, days_elapsed: int, days_remaining: int, message: str)
+        """
+        if self.is_admin():
+            return True, 48, 0, "Admin privilege: access can be granted anytime."
+
+        charana = (charana or 'purva').lower().strip()
+        mandalas = self.get_charana_mandalas(charana)
+        target = next((m for m in mandalas if m['mandala_number'] == mandala_number), None)
+
+        if not target:
+            return False, 0, 48, "Mandala not found."
+
+        if target['is_accessible']:
+            return True, 48, 0, "Stage is already accessible."
+
+        # If it's the very first mandala of a Charana
+        if mandala_number == 1:
+            if charana == 'purva':
+                return True, 48, 0, "Purva Charan Mandala 1 is accessible to all seekers."
+            prev_charana_map = {
+                'pratham': 'purva',
+                'rudraksha_8': 'pratham',
+                'rudraksha_11': 'rudraksha_8',
+                'dutiya': 'rudraksha_11',
+                'rudraksha_14': 'dutiya',
+                'tritiya': 'rudraksha_14'
+            }
+            prev_c = prev_charana_map.get(charana)
+            if prev_c and not self.is_charana_completed(prev_c):
+                return False, 0, 48, f"You must complete all mandalas in {prev_c.replace('_', ' ').title()} first."
+            return True, 48, 0, "Eligible to request initiation."
+
+        # Check the preceding mandala (mandala_number - 1)
+        preceding = next((m for m in mandalas if m['mandala_number'] == mandala_number - 1), None)
+        if not preceding or not preceding['is_accessible']:
+            return False, 0, 48, f"You must unlock and practice on Mandala {mandala_number - 1} first."
+
+        days_elapsed = preceding.get('days_elapsed', 0)
+        dur = preceding.get('duration_days', 48) or 48
+
+        if days_elapsed >= dur or preceding.get('is_completed'):
+            return True, days_elapsed, 0, f"Sacred 48-day cycle fulfilled ({days_elapsed} days completed). Eligible to request access."
+        else:
+            days_left = max(0, dur - days_elapsed)
+            return False, days_elapsed, days_left, f"A minimum of {dur} days of continuous practice is required before requesting the next mandala. Currently on Day {days_elapsed} of {dur} ({days_left} days remaining)."
+
     def __repr__(self):
         return f'<User {self.username}>'
 
@@ -359,8 +884,12 @@ class OfflineDonation(db.Model):
         return f'<OfflineDonation {self.donor_name} - {self.amount} {self.currency}>'
 
 class MandalaSadhanaRegistration(db.Model):
-    """Model for Mandala Sadhana registrations"""
+    """Model for Mandala Sadhana registrations / vows"""
     id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
+    charana = db.Column(db.String(50), nullable=True, index=True)
+    mandala_number = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), default='active')  # active, completed, incomplete
     email = db.Column(db.String(120), nullable=False)
     full_name = db.Column(db.String(200), nullable=False)  # Full Name & Geo Location
     mandala_48_commitment = db.Column(db.Boolean, nullable=False)  # 48-day Mandala commitment
@@ -371,6 +900,8 @@ class MandalaSadhanaRegistration(db.Model):
     send_copy = db.Column(db.Boolean, default=False)  # Send copy of responses
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('mandala_vows', lazy='dynamic'))
     
     def __repr__(self):
         return f'<MandalaSadhanaRegistration {self.full_name} - {self.sadhana_type}>'
@@ -379,6 +910,10 @@ class MandalaSadhanaRegistration(db.Model):
         """Convert to dictionary for JSON serialization"""
         return {
             'id': self.id,
+            'user_id': self.user_id,
+            'charana': self.charana,
+            'mandala_number': self.mandala_number,
+            'status': self.status or 'active',
             'email': self.email,
             'full_name': self.full_name,
             'mandala_48_commitment': self.mandala_48_commitment,
@@ -491,3 +1026,237 @@ class PasswordResetRequest(db.Model):
 
     def __repr__(self):
         return f'<PasswordResetRequest {self.user.username if self.user else self.user_id} - {self.status}>'
+
+class UserCustomMandala(db.Model):
+    """Model for extra mandalas dynamically assigned to a specific devotee in any Charana (Purva, Pratham, Dutiya, Tritiya)"""
+    __tablename__ = 'user_custom_mandala'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    charana = db.Column(db.String(50), nullable=False)  # 'purva', 'pratham', 'dutiya', 'tritiya'
+    mandala_number = db.Column(db.Integer, nullable=False)  # 4, 5, 6...
+    title = db.Column(db.String(150), nullable=False)
+    duration_days = db.Column(db.Integer, default=48)
+    essence = db.Column(db.String(255), nullable=True)
+    image_url = db.Column(db.String(255), nullable=True)
+    is_accessible = db.Column(db.Boolean, default=False)
+    is_completed = db.Column(db.Boolean, default=False)
+    started_at = db.Column(db.DateTime, nullable=True)
+    completed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+
+    # Relationships
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('custom_mandalas', lazy='dynamic', cascade='all, delete-orphan'))
+    creator = db.relationship('User', foreign_keys=[created_by], backref='created_custom_mandalas')
+
+    def to_dict(self):
+        days_elapsed = 0
+        if self.started_at:
+            ref_end = self.completed_at or datetime.utcnow()
+            days_elapsed = max(0, (ref_end - self.started_at).days)
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'charana': self.charana,
+            'mandala_number': self.mandala_number,
+            'title': self.title,
+            'duration_days': self.duration_days or 48,
+            'essence': self.essence,
+            'image_url': self.image_url,
+            'is_accessible': self.is_accessible,
+            'is_completed': self.is_completed,
+            'started_at': self.started_at.strftime('%Y-%m-%d %H:%M') if self.started_at else None,
+            'completed_at': self.completed_at.strftime('%Y-%m-%d %H:%M') if self.completed_at else None,
+            'days_elapsed': days_elapsed,
+            'days_remaining': max(0, (self.duration_days or 48) - days_elapsed)
+        }
+
+    def __repr__(self):
+        return f'<UserCustomMandala User={self.user_id} {self.charana} M{self.mandala_number}: {self.title}>'
+
+
+class MandalaAttempt(db.Model):
+    """Tracks each Mandala Sadhana attempt (in_progress, completed, or incomplete/reinitiated)."""
+    __tablename__ = 'mandala_attempt'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    charana = db.Column(db.String(50), nullable=False, index=True)
+    mandala_number = db.Column(db.Integer, nullable=False)
+    attempt_number = db.Column(db.Integer, default=1, nullable=False)
+    vow_id = db.Column(db.Integer, db.ForeignKey('mandala_sadhana_registration.id'), nullable=True)
+    status = db.Column(db.String(20), default='in_progress', nullable=False)  # in_progress, completed, incomplete
+    started_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    ended_at = db.Column(db.DateTime, nullable=True)
+    experience_text = db.Column(db.Text, nullable=True)
+    incomplete_reason = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('mandala_attempts', lazy='dynamic', cascade='all, delete-orphan'))
+    vow = db.relationship('MandalaSadhanaRegistration', foreign_keys=[vow_id], backref='attempts')
+
+    def to_dict(self):
+        days_elapsed = 0
+        if self.started_at:
+            ref_end = self.ended_at or datetime.utcnow()
+            days_elapsed = max(0, (ref_end - self.started_at).days)
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'charana': self.charana,
+            'mandala_number': self.mandala_number,
+            'attempt_number': self.attempt_number,
+            'vow_id': self.vow_id,
+            'status': self.status,
+            'started_at': self.started_at.strftime('%Y-%m-%d %H:%M') if self.started_at else None,
+            'ended_at': self.ended_at.strftime('%Y-%m-%d %H:%M') if self.ended_at else None,
+            'days_elapsed': days_elapsed,
+            'experience_text': self.experience_text,
+            'incomplete_reason': self.incomplete_reason,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None
+        }
+
+
+class CharanaSubmission(db.Model):
+    """Tracks Sadhaka submission of minimum completed Mandalas for Guruji/Admin review and Charana approval."""
+    __tablename__ = 'charana_submission'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    charana = db.Column(db.String(50), nullable=False, index=True)
+    completed_mandalas_count = db.Column(db.Integer, nullable=False, default=3)
+    journey_summary = db.Column(db.Text, nullable=False)
+    experiences = db.Column(db.Text, nullable=False)
+    transformation_notes = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(30), default='pending', nullable=False)  # pending, approved, revision_requested, rejected
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    guruji_decision_notes = db.Column(db.Text, nullable=True)
+    subsequent_paddhati_details = db.Column(db.Text, nullable=True)
+
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('charana_submissions', lazy='dynamic', cascade='all, delete-orphan'))
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by], backref='reviewed_charana_submissions')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'charana': self.charana,
+            'completed_mandalas_count': self.completed_mandalas_count,
+            'journey_summary': self.journey_summary,
+            'experiences': self.experiences,
+            'transformation_notes': self.transformation_notes,
+            'status': self.status,
+            'submitted_at': self.submitted_at.strftime('%Y-%m-%d %H:%M') if self.submitted_at else None,
+            'reviewed_at': self.reviewed_at.strftime('%Y-%m-%d %H:%M') if self.reviewed_at else None,
+            'guruji_decision_notes': self.guruji_decision_notes,
+            'subsequent_paddhati_details': self.subsequent_paddhati_details
+        }
+
+
+class SadhanaJournal(db.Model):
+    """Personal spiritual journey journal entries maintained by a Sadhaka."""
+    __tablename__ = 'sadhana_journal'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    charana = db.Column(db.String(50), nullable=True)
+    mandala_number = db.Column(db.Integer, nullable=True)
+    attempt_id = db.Column(db.Integer, db.ForeignKey('mandala_attempt.id'), nullable=True)
+    entry_date = db.Column(db.Date, default=lambda: datetime.utcnow().date(), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('sadhana_journals', lazy='dynamic', cascade='all, delete-orphan'))
+    attempt = db.relationship('MandalaAttempt', foreign_keys=[attempt_id], backref='journals')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'charana': self.charana,
+            'mandala_number': self.mandala_number,
+            'attempt_id': self.attempt_id,
+            'entry_date': self.entry_date.strftime('%Y-%m-%d') if self.entry_date else None,
+            'title': self.title,
+            'content': self.content,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None
+        }
+
+
+class SadhanaQuery(db.Model):
+    """Contextual queries raised by Sadhakas during a Mandala period with Guruji/Admin replies."""
+    __tablename__ = 'sadhana_query'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    charana = db.Column(db.String(50), nullable=True, index=True)
+    mandala_number = db.Column(db.Integer, nullable=True)
+    attempt_id = db.Column(db.Integer, db.ForeignKey('mandala_attempt.id'), nullable=True)
+    subject = db.Column(db.String(200), nullable=True)
+    question = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default='open', nullable=False)  # open, answered
+    admin_reply = db.Column(db.Text, nullable=True)
+    answered_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    answered_at = db.Column(db.DateTime, nullable=True)
+    is_read_by_admin = db.Column(db.Boolean, default=False, nullable=False)
+    is_read_by_user = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('sadhana_queries', lazy='dynamic', cascade='all, delete-orphan'))
+    answerer = db.relationship('User', foreign_keys=[answered_by], backref='answered_sadhana_queries')
+    attempt = db.relationship('MandalaAttempt', foreign_keys=[attempt_id], backref='queries')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'user_name': (self.user.full_name or self.user.username) if self.user else 'Sadhak',
+            'username': self.user.username if self.user else '',
+            'charana': self.charana,
+            'mandala_number': self.mandala_number,
+            'attempt_id': self.attempt_id,
+            'subject': self.subject,
+            'question': self.question,
+            'status': self.status,
+            'admin_reply': self.admin_reply,
+            'answered_at': self.answered_at.strftime('%Y-%m-%d %H:%M') if self.answered_at else None,
+            'is_read_by_admin': self.is_read_by_admin,
+            'is_read_by_user': self.is_read_by_user,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None
+        }
+
+
+class AppNotification(db.Model):
+    """Unified in-app alerts + email placeholder tracking for Admins and Sadhakas."""
+    __tablename__ = 'app_notification'
+    id = db.Column(db.Integer, primary_key=True)
+    recipient_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
+    recipient_role = db.Column(db.String(20), default='user', nullable=False)  # 'admin' or 'user'
+    category = db.Column(db.String(50), nullable=False)  # charana_submission, sadhana_query, charana_decision, query_reply, registration_pending
+    title = db.Column(db.String(200), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    link_url = db.Column(db.String(255), nullable=True)
+    related_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    related_entity_id = db.Column(db.Integer, nullable=True)
+    is_read = db.Column(db.Boolean, default=False, nullable=False)
+    email_status = db.Column(db.String(30), default='placeholder_skipped', nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    recipient = db.relationship('User', foreign_keys=[recipient_id], backref=db.backref('notifications', lazy='dynamic'))
+    related_user = db.relationship('User', foreign_keys=[related_user_id])
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'recipient_id': self.recipient_id,
+            'recipient_role': self.recipient_role,
+            'category': self.category,
+            'title': self.title,
+            'body': self.body,
+            'link_url': self.link_url,
+            'related_user_id': self.related_user_id,
+            'related_entity_id': self.related_entity_id,
+            'is_read': self.is_read,
+            'email_status': self.email_status,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None
+        }

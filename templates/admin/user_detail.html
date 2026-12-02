@@ -922,9 +922,6 @@
                     </div>
                     <h2 class="profile-name">{{ user.full_name or user.username }}</h2>
                     <p class="profile-username">@{{ user.username }}</p>
-                    {% if user.spiritual_name %}
-                    <p class="profile-spiritual">"{{ user.spiritual_name }}"</p>
-                    {% endif %}
                     <div class="profile-badges">
                         {% if user.is_admin() %}
                         <span class="profile-badge admin">Admin</span>
@@ -1045,14 +1042,7 @@
                     <div class="info-section">
                         <div class="info-section-title">
                             <i class="fas fa-om"></i>
-                            <span>Spiritual Practice</span>
-                        </div>
-                        <div class="info-row">
-                            <div class="info-icon"><i class="fas fa-praying-hands"></i></div>
-                            <div class="info-content">
-                                <span class="info-label">Guru</span>
-                                <span class="info-value">{{ user.guru_name or 'Not specified' }}</span>
-                            </div>
+                            <span>Spiritual Practice &amp; Registration</span>
                         </div>
                         <div class="info-row">
                             <div class="info-icon"><i class="fas fa-layer-group"></i></div>
@@ -1061,6 +1051,22 @@
                                 <span class="info-value">{{ user.practice_level or 'Not specified' }}</span>
                             </div>
                         </div>
+                        <div class="info-row">
+                            <div class="info-icon"><i class="fas fa-city"></i></div>
+                            <div class="info-content">
+                                <span class="info-label">City / State / Country</span>
+                                <span class="info-value">{{ user.city or '—' }} / {{ user.state or '—' }} / {{ user.country or '—' }}</span>
+                            </div>
+                        </div>
+                        {% if user.approval_notes %}
+                        <div class="info-row">
+                            <div class="info-icon"><i class="fas fa-clipboard-check"></i></div>
+                            <div class="info-content">
+                                <span class="info-label">Admin Vetting Notes</span>
+                                <span class="info-value">{{ user.approval_notes }}</span>
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
 
                     <!-- Purpose -->
@@ -1118,8 +1124,144 @@
 
             <!-- Right Column: Progress & Access -->
             <div class="detail-content">
-                <!-- Spiritual Progress - Redesigned -->
+                <!-- Sadhana Progress & Guruji Review Card -->
+                <div class="access-card" id="sadhana-progress-review" style="margin-bottom: 1.75rem;">
+                    <div class="access-header">
+                        <div>
+                            <h3><i class="fas fa-route"></i> Sadhaka Spiritual Progress &amp; Review</h3>
+                            <div class="access-header-subtitle">Charana progression, Mandala Vows, Experiences, Incomplete Logs, Journals &amp; Guruji Decisions</div>
+                        </div>
+                    </div>
+                    <div class="access-content" style="display:flex; flex-direction:column; gap:1.35rem;">
+                        <!-- Charana Progression Summary -->
+                        <div>
+                            <h4 style="color:#f0d48a; margin:0 0 0.75rem; font-size:1rem;"><i class="fas fa-dharmachakra"></i> Charana Progression Overview</h4>
+                            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:0.75rem;">
+                                {% for ch in charana_progress %}
+                                <div style="padding:0.85rem; border-radius:10px; background:rgba(14,10,18,0.8); border:1px solid {{ 'rgba(16,185,129,0.4)' if ch.approved else ('rgba(212,166,74,0.35)' if ch.unlocked else 'rgba(255,255,255,0.1)') }};">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                        <strong style="color:#fdfaf2; font-size:0.9rem;">{{ ch.label }}</strong>
+                                        <span style="font-size:0.72rem; padding:2px 8px; border-radius:999px; background:rgba(212,166,74,0.14); color:{{ '#6ee7b7' if ch.approved else ('#f0d48a' if ch.unlocked else '#9ca3af') }};">
+                                            {% if ch.approved %}Approved ✓{% elif ch.unlocked %}Unlocked{% else %}Locked{% endif %}
+                                        </span>
+                                    </div>
+                                    <div style="font-size:0.78rem; color:#cbbba5; margin-top:4px;">
+                                        Mandalas Completed: {{ ch.mandalas|selectattr('is_completed')|list|length }} / {{ ch.mandalas|length }}
+                                    </div>
+                                    {% if not ch.unlocked %}
+                                    <button type="button" onclick="adminBypassUnlockCharana({{ user.id }}, '{{ ch.key }}')" style="margin-top:6px; font-size:0.74rem; padding:3px 9px; border-radius:6px; border:1px solid rgba(212,166,74,0.45); background:rgba(212,166,74,0.14); color:#f0d48a; cursor:pointer;">
+                                        <i class="fas fa-bolt"></i> Admin Bypass Unlock
+                                    </button>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
 
+                        <!-- Charana Completion Submissions & Guruji Decision Form -->
+                        <div id="charana-submissions-section">
+                            <h4 style="color:#f0d48a; margin:0 0 0.75rem; font-size:1rem;"><i class="fas fa-award"></i> Charana Completion Submissions ({{ user_charana_submissions|length }})</h4>
+                            {% if user_charana_submissions %}
+                                <div style="display:grid; gap:0.85rem;">
+                                    {% for sub in user_charana_submissions %}
+                                    <div style="padding:1rem; border-radius:12px; background:rgba(14,10,18,0.85); border:1px solid rgba(212,166,74,0.35);">
+                                        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:0.5rem;">
+                                            <strong style="color:#f0d48a; font-size:1rem;">{{ sub.charana|replace('_', ' ')|title }} · {{ sub.completed_mandalas_count }} Mandalas Completed</strong>
+                                            <span style="font-size:0.78rem; padding:3px 10px; border-radius:999px; background:rgba(212,166,74,0.16); color:#f0d48a;">{{ sub.status|replace('_', ' ')|title }}</span>
+                                        </div>
+                                        <div style="font-size:0.85rem; color:#e9dfc8; display:grid; gap:4px;">
+                                            <div><strong>Journey:</strong> {{ sub.journey_summary }}</div>
+                                            <div><strong>Experiences:</strong> {{ sub.experiences }}</div>
+                                            <div><strong>Transformation:</strong> {{ sub.transformation_notes }}</div>
+                                        </div>
+                                        {% if sub.status == 'pending' %}
+                                        <div style="margin-top:0.85rem; padding-top:0.85rem; border-top:1px dashed rgba(212,166,74,0.25);">
+                                            <div style="display:grid; gap:8px;">
+                                                <select id="detail-dec-status-{{ sub.id }}" style="padding:7px 10px; border-radius:8px; background:rgba(10,8,12,0.9); color:#fff; border:1px solid rgba(212,166,74,0.35);">
+                                                    <option value="approved">Approve &amp; Mark Charana Completed (Unlock Next Charana)</option>
+                                                    <option value="revision_requested">Request Further Practice / Guidance</option>
+                                                    <option value="rejected">Decline</option>
+                                                </select>
+                                                <textarea id="detail-dec-notes-{{ sub.id }}" rows="2" placeholder="Guruji's decision communication to Sadhaka..." style="padding:8px 10px; border-radius:8px; background:rgba(10,8,12,0.9); color:#fff; border:1px solid rgba(212,166,74,0.35);"></textarea>
+                                                <textarea id="detail-dec-paddhati-{{ sub.id }}" rows="2" placeholder="Details of subsequent Sadhana Paddhati..." style="padding:8px 10px; border-radius:8px; background:rgba(10,8,12,0.9); color:#fff; border:1px solid rgba(212,166,74,0.35);"></textarea>
+                                                <button type="button" onclick="submitDetailCharanaDecision({{ sub.id }})" class="stage-action-btn complete" style="width:fit-content;">
+                                                    <i class="fas fa-paper-plane"></i> Submit Decision &amp; Notify Sadhaka
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {% else %}
+                                        <div style="margin-top:0.6rem; font-size:0.83rem; color:#cbbba5;">
+                                            {% if sub.guruji_decision_notes %}<div><strong>Decision Note:</strong> {{ sub.guruji_decision_notes }}</div>{% endif %}
+                                            {% if sub.subsequent_paddhati_details %}<div><strong>Subsequent Paddhati:</strong> {{ sub.subsequent_paddhati_details }}</div>{% endif %}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p style="font-size:0.85rem; color:#cbbba5; margin:0;">No Charana completion submissions yet.</p>
+                            {% endif %}
+                        </div>
+
+                        <!-- Sadhana Queries Raised by This Sadhaka -->
+                        <div id="sadhana-queries-section">
+                            <h4 style="color:#f0d48a; margin:0 0 0.75rem; font-size:1rem;"><i class="fas fa-feather-pointed"></i> Sadhana Queries ({{ user_queries|length }})</h4>
+                            {% if user_queries %}
+                                <div style="display:grid; gap:0.7rem;">
+                                    {% for sq in user_queries %}
+                                    <div style="padding:0.85rem; border-radius:10px; background:rgba(14,10,18,0.8); border:1px solid rgba(212,166,74,0.22);">
+                                        <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#f0d48a;">
+                                            <span>{{ (sq.charana or 'General')|replace('_', ' ')|title }}{% if sq.mandala_number %} · Mandala {{ sq.mandala_number }}{% endif %}</span>
+                                            <span>{{ sq.status|title }}</span>
+                                        </div>
+                                        <div style="font-size:0.86rem; color:#fdfaf2; margin-top:4px;">"{{ sq.question }}"</div>
+                                        {% if sq.admin_reply %}
+                                            <div style="font-size:0.84rem; color:#6ee7b7; margin-top:5px;"><strong>Reply:</strong> {{ sq.admin_reply }}</div>
+                                        {% else %}
+                                            <div style="display:flex; gap:8px; margin-top:8px;">
+                                                <input type="text" id="detail-q-reply-{{ sq.id }}" placeholder="Type blessed answer..." style="flex:1; padding:6px 10px; border-radius:8px; background:rgba(10,8,12,0.9); color:#fff; border:1px solid rgba(212,166,74,0.3);">
+                                                <button type="button" onclick="submitDetailQueryReply({{ sq.id }})" class="stage-action-btn complete" style="padding:6px 12px;">Reply</button>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p style="font-size:0.85rem; color:#cbbba5; margin:0;">No contextual Sadhana queries raised.</p>
+                            {% endif %}
+                        </div>
+
+                        <!-- Mandala Vows, Attempt Logs & Journals Summary -->
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:0.85rem;">
+                            <div style="padding:0.85rem; border-radius:10px; background:rgba(14,10,18,0.75); border:1px solid rgba(212,166,74,0.2);">
+                                <h5 style="margin:0 0 0.5rem; color:#f0d48a;">Mandala Vows ({{ user_vows|length }})</h5>
+                                {% for v in user_vows[:5] %}
+                                <div style="font-size:0.8rem; color:#e9dfc8; margin-bottom:5px;">
+                                    <strong>{{ (v.charana or 'purva')|replace('_', ' ')|title }} M{{ v.mandala_number or 1 }}</strong> ({{ v.status or 'active' }}) — {{ v.sadhana_start_date }}
+                                </div>
+                                {% else %}<div style="font-size:0.8rem; color:#cbbba5;">None yet.</div>{% endfor %}
+                            </div>
+                            <div style="padding:0.85rem; border-radius:10px; background:rgba(14,10,18,0.75); border:1px solid rgba(212,166,74,0.2);">
+                                <h5 style="margin:0 0 0.5rem; color:#f0d48a;">Mandala Attempts &amp; Logs ({{ user_attempts|length }})</h5>
+                                {% for att in user_attempts[:6] %}
+                                <div style="font-size:0.8rem; color:#e9dfc8; margin-bottom:5px;">
+                                    <strong>{{ att.charana|replace('_', ' ')|title }} M{{ att.mandala_number }} #{{ att.attempt_number }}</strong>: {{ att.status }}
+                                    {% if att.experience_text %}<div style="color:#6ee7b7; font-style:italic;">"{{ att.experience_text[:80] }}"</div>{% endif %}
+                                    {% if att.incomplete_reason %}<div style="color:#fcd34d;">Reason: {{ att.incomplete_reason }}</div>{% endif %}
+                                </div>
+                                {% else %}<div style="font-size:0.8rem; color:#cbbba5;">No attempt logs yet.</div>{% endfor %}
+                            </div>
+                            <div style="padding:0.85rem; border-radius:10px; background:rgba(14,10,18,0.75); border:1px solid rgba(212,166,74,0.2);">
+                                <h5 style="margin:0 0 0.5rem; color:#f0d48a;">Sadhana Journals ({{ user_journals|length }})</h5>
+                                {% for j in user_journals[:5] %}
+                                <div style="font-size:0.8rem; color:#e9dfc8; margin-bottom:5px;">
+                                    <strong>{{ j.title }}</strong> ({{ j.entry_date }}): {{ j.content[:80] }}
+                                </div>
+                                {% else %}<div style="font-size:0.8rem; color:#cbbba5;">No journal entries yet.</div>{% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Stage Access Management - Redesigned -->
                 <div class="access-card">
@@ -1142,14 +1284,34 @@
                             </div>
                         </div>
 
+                        <!-- Direct Visual Sādhana Flow & Mandala Desk Banner -->
+                        <div style="background: linear-gradient(135deg, rgba(212, 166, 74, 0.15), rgba(35, 20, 10, 0.95)); border: 1px solid #d4a64a; border-radius: 12px; padding: 1.1rem 1.4rem; margin-bottom: 1.75rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+                            <div>
+                                <div style="font-family: var(--display, serif); font-size: 1.15rem; color: #f0d48a; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                                    <i class="fas fa-sparkles"></i> Visual Sādhana Paddhati Desk
+                                </div>
+                                <div style="font-size: 0.85rem; color: #d6c9a3; margin-top: 0.2rem;">
+                                    Manage <strong>{{ user.full_name or user.username }}</strong>'s 48-day discipline countdowns, exploding gateways, and add custom mandala cards directly on the live flow.
+                                </div>
+                            </div>
+                            <a href="/sadhana-paddhati?user_id={{ user.id }}" class="btn-gold" style="font-size: 0.88rem; padding: 0.6rem 1.3rem; text-decoration: none; border-radius: 8px; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem; background: linear-gradient(135deg, #f0d48a, #b45309); color: #1a0f0a; box-shadow: 0 4px 12px rgba(212,166,74,0.3);">
+                                <i class="fas fa-map-location-dot"></i> Open Interactive Sādhana Flow →
+                            </a>
+                        </div>
+
                         <form method="POST" action="{{ url_for('auth.update_stage_access', user_id=user.id) }}"
                             id="accessForm">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                            <!-- Bhairava Mandala Section -->
-                            <div class="access-section-title">
-                                <div class="access-section-icon mandala"><i class="fas fa-om"></i></div>
-                                <span class="access-section-label">Bhairava Mandala Stages</span>
+                            <!-- Phase I: Purva Charan Mandala Section -->
+                            <div class="access-section-title" style="display: flex; align-items: center; justify-content: space-between;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <div class="access-section-icon mandala"><i class="fas fa-om"></i></div>
+                                    <span class="access-section-label">Phase I · Purva Charan Mandalas</span>
+                                </div>
+                                <a href="/sadhana-paddhati?user_id={{ user.id }}" style="font-size: 0.78rem; color: #f0d48a; text-decoration: none; border: 1px dashed rgba(212,166,74,0.4); padding: 3px 10px; border-radius: 20px;">
+                                    <i class="fas fa-plus"></i> Add Mandala Card
+                                </a>
                             </div>
 
                             <div class="access-grid">
@@ -1943,5 +2105,46 @@
     }
 `;
     document.head.appendChild(style);
+
+    function submitDetailCharanaDecision(subId) {
+        const csrfToken = '{{ csrf_token() }}';
+        fetch(`/auth/admin/charana-submission/${subId}/decide`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({
+                decision: document.getElementById(`detail-dec-status-${subId}`).value,
+                guruji_decision_notes: document.getElementById(`detail-dec-notes-${subId}`).value,
+                subsequent_paddhati_details: document.getElementById(`detail-dec-paddhati-${subId}`).value
+            })
+        }).then(r => r.json()).then(d => {
+            if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 900); }
+            else { showToast(d.message || 'Error saving decision.', 'error'); }
+        }).catch(() => showToast('Network error.', 'error'));
+    }
+
+    function submitDetailQueryReply(queryId) {
+        const csrfToken = '{{ csrf_token() }}';
+        const reply = document.getElementById(`detail-q-reply-${queryId}`)?.value || '';
+        fetch(`/auth/admin/query/${queryId}/reply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ reply: reply })
+        }).then(r => r.json()).then(d => {
+            if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 900); }
+            else { showToast(d.message || 'Error sending reply.', 'error'); }
+        }).catch(() => showToast('Network error.', 'error'));
+    }
+
+    function adminBypassUnlockCharana(userId, charanaKey) {
+        const csrfToken = '{{ csrf_token() }}';
+        fetch(`/auth/admin/user/${userId}/unlock-charana`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ charana: charanaKey })
+        }).then(r => r.json()).then(d => {
+            if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 900); }
+            else { showToast(d.message || 'Error unlocking Charana.', 'error'); }
+        }).catch(() => showToast('Network error.', 'error'));
+    }
 </script>
 {% endblock %}

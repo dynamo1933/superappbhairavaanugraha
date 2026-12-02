@@ -72,6 +72,12 @@
         <div class="form-badge">SACRED REGISTRY</div>
         <h3>Enter Your Vow into the Lineage Codex</h3>
         <p>This registration records your sacred dates and anchors your progression across the Diksha stages.</p>
+        {% if mapped_charana_title %}
+        <div style="display:inline-flex; align-items:center; gap:8px; margin-top:10px; padding:6px 14px; border-radius:999px; background:rgba(212,166,74,0.14); border:1px solid rgba(212,166,74,0.45); color:#f0d48a; font-size:0.85rem; font-weight:600;">
+          <i class="fas fa-link"></i>
+          <span>Mapped to: {{ mapped_charana_title }} · Mandala {{ mapped_mandala_number or 1 }}</span>
+        </div>
+        {% endif %}
       </div>
 
       <form method="POST" action="{{ url_for('mandala_sadhana_registration') }}" class="sacred-vow-form" id="mandalaVowForm" novalidate>

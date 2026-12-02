@@ -1443,10 +1443,419 @@
     .card-body {
       padding: 1.8rem 1rem 1.4rem;
     }
-    .stage-title {
-      font-size: 1.25rem;
-    }
   }
+
+  /* ===== ADMIN SĀDHANA CONTROLS BAR ===== */
+  .admin-sadhana-bar {
+    max-width: 1440px;
+    width: 95%;
+    margin: 1.5rem auto 0;
+    padding: 1rem 1.75rem;
+    background: linear-gradient(135deg, rgba(35, 20, 10, 0.95), rgba(20, 14, 25, 0.95));
+    border: 1px solid var(--gold-bright);
+    border-radius: 14px;
+    box-shadow: 0 0 25px rgba(212, 175, 55, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .admin-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .admin-shield-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--gold-bright), #b45309);
+    color: #1a0f0a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    box-shadow: 0 4px 15px rgba(212, 175, 55, 0.4);
+    flex-shrink: 0;
+  }
+  .admin-bar-title {
+    font-family: var(--display);
+    font-size: 1.25rem;
+    color: var(--gold-bright);
+    letter-spacing: 0.5px;
+    font-weight: 600;
+  }
+  .admin-bar-sub {
+    font-size: 0.85rem;
+    color: var(--paper-dim);
+  }
+  .admin-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+  }
+  .admin-user-picker-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .picker-label {
+    font-size: 0.82rem;
+    color: var(--gold-3);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-family: var(--mono);
+  }
+  .admin-user-select {
+    background: #0f0c14;
+    border: 1px solid var(--gold-border);
+    color: var(--paper-bright);
+    padding: 0.5rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-family: var(--body);
+    outline: none;
+    cursor: pointer;
+  }
+  .admin-user-select:focus {
+    border-color: var(--gold-bright);
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+  }
+  .btn-admin-add-card {
+    background: linear-gradient(135deg, var(--gold-bright), #b45309);
+    color: #1a0f0a;
+    border: none;
+    padding: 0.55rem 1.15rem;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    box-shadow: 0 4px 14px rgba(212, 175, 55, 0.35);
+    transition: all 0.25s ease;
+  }
+  .btn-admin-add-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(212, 175, 55, 0.5);
+    background: linear-gradient(135deg, #fff, var(--gold-bright));
+  }
+  .phase-add-mandala-btn {
+    background: rgba(212, 175, 55, 0.12);
+    border: 1px dashed var(--gold-bright);
+    color: var(--gold-bright);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-family: var(--mono);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 0.75rem;
+  }
+  .phase-add-mandala-btn:hover {
+    background: rgba(212, 175, 55, 0.25);
+    border-style: solid;
+    color: #fff;
+    transform: scale(1.05);
+  }
+
+  /* ===== EXPLODING GATEWAY CARDS ===== */
+  .exploding-gateway-card {
+    background: linear-gradient(135deg, rgba(25, 18, 30, 0.95) 0%, rgba(12, 9, 16, 0.98) 100%);
+    border: 1.5px dashed rgba(212, 175, 55, 0.4);
+    border-radius: 20px;
+    padding: 2.5rem 2rem;
+    margin: 1.25rem 0;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    transition: all 0.4s ease;
+  }
+  .exploding-gateway-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 1px;
+    background: radial-gradient(circle, var(--gold-bright), transparent 80%);
+    opacity: 0.5;
+  }
+  .exploding-gateway-card:hover {
+    border-color: var(--gold-bright);
+    box-shadow: 0 15px 40px rgba(212, 175, 55, 0.15);
+  }
+  .gateway-icon {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 1.2rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.15), rgba(122, 21, 21, 0.25));
+    border: 2px solid var(--gold-bright);
+    color: var(--gold-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    box-shadow: 0 0 25px rgba(212, 175, 55, 0.35);
+    animation: gatewayPulse 3s infinite ease-in-out;
+  }
+  @keyframes gatewayPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 25px rgba(212, 175, 55, 0.35); }
+    50% { transform: scale(1.06); box-shadow: 0 0 35px rgba(212, 175, 55, 0.6); }
+  }
+  .gateway-badge {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    font-size: 0.72rem;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 0.75rem;
+  }
+  .gateway-title {
+    font-family: var(--display);
+    font-size: 1.8rem;
+    color: var(--paper-bright);
+    margin: 0 0 0.8rem;
+    letter-spacing: 0.5px;
+  }
+  .gateway-desc {
+    max-width: 680px;
+    margin: 0 auto 1.5rem;
+    color: var(--paper-dim);
+    font-size: 0.98rem;
+    line-height: 1.6;
+  }
+  .gateway-desc strong {
+    color: var(--gold-bright);
+  }
+  .gateway-progress-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1.4rem;
+    border-radius: 999px;
+    background: rgba(212, 175, 55, 0.1);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    color: var(--gold-bright);
+    font-size: 0.86rem;
+    font-family: var(--mono);
+  }
+  .btn-admin-instant {
+    background: linear-gradient(135deg, #f59e0b, #b45309);
+    color: #fff;
+    border: none;
+    padding: 0.6rem 1.3rem;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+    transition: all 0.25s ease;
+  }
+  .btn-admin-instant:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+  }
+
+  /* ===== 48-DAY SĀDHANA DISCIPLINE METER (INSIDE STAGE MODAL) ===== */
+  .discipline-meter-box {
+    background: rgba(18, 14, 24, 0.9);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+  }
+  .meter-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.84rem;
+    color: var(--gold-bright);
+    font-family: var(--mono);
+    margin-bottom: 0.5rem;
+  }
+  .meter-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(212, 175, 55, 0.2);
+  }
+  .meter-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #b45309, var(--gold-bright));
+    border-radius: 999px;
+    transition: width 0.6s ease;
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+  }
+  .meter-foot {
+    font-size: 0.78rem;
+    color: var(--paper-dim);
+    margin-top: 0.5rem;
+    line-height: 1.4;
+  }
+
+  .btn-card-del {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, 0.85);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    line-height: 1;
+    z-index: 5;
+    transition: all 0.2s ease;
+  }
+  .btn-card-del:hover {
+    background: #ef4444;
+    transform: scale(1.15);
+  }
+
+  /* ===== CUSTOM MANDALA CREATION MODAL ===== */
+  .custom-mandala-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(8px);
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+  .custom-mandala-modal.is-active {
+    display: flex;
+  }
+  .custom-modal-card {
+    background: linear-gradient(135deg, #181220 0%, #0d0a12 100%);
+    border: 1.5px solid var(--gold-bright);
+    border-radius: 18px;
+    max-width: 540px;
+    width: 100%;
+    padding: 2rem;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(212, 175, 55, 0.3);
+    color: var(--paper-bright);
+    animation: modalPop 0.25s ease-out;
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .modal-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--gold-border);
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .modal-card-head h3 {
+    margin: 0;
+    font-family: var(--display);
+    color: var(--gold-bright);
+    font-size: 1.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .close-x {
+    background: transparent;
+    border: none;
+    color: var(--paper-dim);
+    font-size: 1.8rem;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .close-x:hover { color: #fff; }
+  .form-group {
+    margin-bottom: 1rem;
+  }
+  .form-group label {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--gold-3);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.35rem;
+  }
+  .form-select, .form-input {
+    width: 100%;
+    background: #09070c;
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 8px;
+    padding: 0.65rem 0.9rem;
+    color: #fff;
+    font-size: 0.92rem;
+    font-family: var(--body);
+    box-sizing: border-box;
+  }
+  .form-select:focus, .form-input:focus {
+    outline: none;
+    border-color: var(--gold-bright);
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
+  }
+  .form-row {
+    display: flex;
+    gap: 1rem;
+  }
+  .form-group.half { flex: 1; }
+  .form-check {
+    margin: 1.25rem 0;
+  }
+  .form-check label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--paper-bright);
+    cursor: pointer;
+  }
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--paper-dim);
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .btn-cancel:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
 </style>
 {% endblock %}
 
@@ -1543,6 +1952,126 @@
 <!-- ==================== MAIN FLOW CONTAINER ==================== -->
 <div class="paddhati-container">
 
+  {% if is_admin %}
+  <!-- Admin Sādhana Desk & Devotee Selector Bar -->
+  <div class="admin-sadhana-bar" style="margin-bottom: 2rem;">
+    <div class="admin-bar-left">
+      <div class="admin-shield-icon"><i class="fas fa-shield-halved"></i></div>
+      <div>
+        <div class="admin-bar-title">Admin Sādhana Desk &amp; Mandala Controls</div>
+        <div class="admin-bar-sub">Managing Sādhana Path for: <strong class="gold">{{ target_user.full_name or target_user.username }}</strong> ({{ target_user.email }})</div>
+      </div>
+    </div>
+    <div class="admin-bar-actions">
+      <form method="GET" action="/sadhana-paddhati" class="admin-user-picker-form">
+        <label class="picker-label" for="user_id_select">Devotee:</label>
+        <select id="user_id_select" name="user_id" class="admin-user-select" onchange="this.form.submit()">
+          {% for seeker in all_seekers %}
+            <option value="{{ seeker.id }}" {% if seeker.id == target_user.id %}selected{% endif %}>
+              {{ seeker.full_name or seeker.username }} ({{ seeker.email }})
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+      <button type="button" class="btn-admin-add-card" onclick="openAddMandalaModal('purva')">
+        <i class="fas fa-plus-circle"></i> Add Custom Mandala
+      </button>
+      <a href="/auth/admin/users/{{ target_user.id }}" class="btn-outline" style="font-size:0.85rem; padding:0.5rem 0.9rem; text-decoration:none;">
+        <i class="fas fa-user-gear"></i> Seeker Profile
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if is_auth and guruji_decisions %}
+  <!-- Guruji's Decisions & Subsequent Sadhana Paddhati Communication -->
+  <div id="guruji-decisions-section" style="margin-bottom: 1.75rem; background: linear-gradient(135deg, rgba(24, 18, 30, 0.96), rgba(14, 10, 18, 0.98)); border: 1px solid rgba(212, 166, 74, 0.45); border-radius: 16px; padding: 1.35rem 1.6rem; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+      <div style="display:flex; align-items:center; gap:0.75rem;">
+        <span style="width:36px; height:36px; border-radius:50%; background:rgba(212,166,74,0.16); border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; color:var(--gold-bright);">ॐ</span>
+        <div>
+          <h3 style="margin:0; font-family:var(--display); font-size:1.25rem; color:var(--gold-bright);">Guruji's Decisions &amp; Subsequent Sādhana Paddhati</h3>
+          <div style="font-size:0.82rem; color:var(--paper-dim);">Charana review status and lineage guidance communicated by Guruji / Administration</div>
+        </div>
+      </div>
+    </div>
+    <div style="display:grid; gap:0.85rem;">
+      {% for sub in guruji_decisions %}
+      <div style="background:rgba(10,8,14,0.75); border:1px solid rgba(212,166,74,0.22); border-radius:12px; padding:1rem 1.15rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.45rem;">
+          <strong style="color:var(--paper-bright); font-size:1rem;">{{ sub.charana|replace('_', ' ')|title }}</strong>
+          {% if sub.status == 'approved' %}
+            <span style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(16,185,129,0.45); padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">Approved &amp; Completed ✓</span>
+          {% elif sub.status == 'pending' %}
+            <span style="background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid rgba(245,158,11,0.45); padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">Pending Guruji Review</span>
+          {% else %}
+            <span style="background:rgba(239,68,68,0.18); color:#fca5a5; border:1px solid rgba(239,68,68,0.45); padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">{{ sub.status|replace('_', ' ')|title }}</span>
+          {% endif %}
+        </div>
+        {% if sub.guruji_decision_notes %}
+        <div style="font-size:0.9rem; color:var(--paper); margin-top:0.35rem;">
+          <span style="color:var(--gold);">Decision Note:</span> {{ sub.guruji_decision_notes }}
+        </div>
+        {% endif %}
+        {% if sub.subsequent_paddhati_details %}
+        <div style="margin-top:0.5rem; padding:0.65rem 0.85rem; background:rgba(212,166,74,0.08); border-left:3px solid var(--gold); border-radius:6px; font-size:0.88rem; color:var(--paper-bright);">
+          <strong style="color:var(--gold-bright);">Subsequent Sādhana Paddhati:</strong> {{ sub.subsequent_paddhati_details }}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% macro render_charana_status_bar(c_key) %}
+    {% set c_st = charana_states.get(c_key) if charana_states else None %}
+    {% if is_auth and c_st %}
+      <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        {% if c_st.approved %}
+          <span style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(16,185,129,0.45); padding:4px 11px; border-radius:999px; font-size:0.78rem; font-weight:700;">
+            <i class="fas fa-certificate"></i> Charana Completed &amp; Approved ✓
+          </span>
+        {% elif c_st.submission and c_st.submission.status == 'pending' %}
+          <span style="background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid rgba(245,158,11,0.45); padding:4px 11px; border-radius:999px; font-size:0.78rem; font-weight:700;">
+            <i class="fas fa-hourglass-half"></i> Submitted · Awaiting Guruji Decision
+          </span>
+        {% elif c_st.can_submit and not is_admin %}
+          <button type="button" class="btn-gold" onclick="openCharanaSubmitModal('{{ c_key }}')" style="font-size:0.8rem; padding:5px 12px; border-radius:999px; cursor:pointer;">
+            <i class="fas fa-paper-plane"></i> Submit Charana Completion
+          </button>
+        {% elif c_st.can_submit and is_admin %}
+          <button type="button" class="btn-gold" onclick="openCharanaSubmitModal('{{ c_key }}')" style="font-size:0.8rem; padding:5px 12px; border-radius:999px; cursor:pointer;">
+            <i class="fas fa-paper-plane"></i> Submit Charana Completion
+          </button>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endmacro %}
+
+  {% macro render_mandala_actions(m, c_key) %}
+    {% if is_auth and m.is_accessible %}
+      <div class="mandala-card-quick-actions" onclick="event.stopPropagation()" style="display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin-top:8px; padding-top:8px; border-top:1px dashed rgba(212,166,74,0.2);">
+        {% if m.vow_taken %}
+          <span style="font-size:0.7rem; color:#6ee7b7; padding:2px 7px; border-radius:999px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.35);">Vow ✓</span>
+        {% else %}
+          <a href="/mandala-sadhana?charana={{ c_key }}&mandala={{ m.mandala_number }}" style="font-size:0.7rem; color:#f0d48a; text-decoration:none; padding:2px 8px; border-radius:999px; background:rgba(212,166,74,0.14); border:1px solid rgba(212,166,74,0.4);">Take Vow</a>
+        {% endif %}
+        {% if not m.is_completed %}
+          {% if m.can_submit_completion %}
+            <button type="button" onclick="openCompleteMandalaModal('{{ c_key }}', {{ m.mandala_number }})" style="font-size:0.7rem; cursor:pointer; color:#0e0a06; font-weight:700; padding:2px 8px; border-radius:999px; background:linear-gradient(135deg,#f0d48a,#d4a64a); border:none;">Complete</button>
+          {% else %}
+            <span style="font-size:0.68rem; color:#fbbf24; padding:2px 7px; border-radius:999px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3);" title="48-day completion gate">Day {{ m.days_elapsed }}/{{ m.duration_days or 48 }}</span>
+          {% endif %}
+          <button type="button" onclick="openReinitiateMandalaModal('{{ c_key }}', {{ m.mandala_number }})" style="font-size:0.7rem; cursor:pointer; color:#fcd34d; padding:2px 8px; border-radius:999px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35);">Reinitiate</button>
+        {% endif %}
+        {% if not is_admin %}
+          <button type="button" onclick="if(window.openQueryModalWithContext){openQueryModalWithContext('{{ c_key }}', {{ m.mandala_number }});}" style="font-size:0.7rem; cursor:pointer; color:#e9dfc8; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,0.06); border:1px solid rgba(212,166,74,0.28);">Query</button>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endmacro %}
+
   <!-- ========================================================================
        SECTION 1: BHAIRAVA SĀDHANA PADDHATI (FROM PADATI.HTML)
        * COLLAPSIBLE & OPEN BY DEFAULT *
@@ -1573,16 +2102,22 @@
     <div class="accordion-panel">
       <div class="flow-journey">
 
-        <!-- ===== PHASE 1: FOUNDATION OF SADHANA ===== -->
+        <!-- ===== PHASE 1: PURVA CHARAN ===== -->
         <div class="phase-section">
           <div class="phase-header-bar">
             <div class="phase-header-left">
               <div class="phase-icon-badge">
                 <i class="fas fa-seedling"></i>
               </div>
-              <span class="phase-header-title">Phase I · Foundation of Sādhana</span>
+              <span class="phase-header-title">Phase I · Purva Charan</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('purva')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
             </div>
-            <span class="phase-meta-pill">3 Mandalas · 144 Days Total Purification</span>
+            <span class="phase-meta-pill">{{ purva_mandalas|length }} Mandalas · 48 Days Each Minimum</span>
+            {{ render_charana_status_bar('purva') }}
           </div>
 
           <div class="flow-row">
@@ -1591,64 +2126,49 @@
             </div>
 
             <div class="flow-cards">
-              <!-- Mandala 1 -->
-              <div class="stage-card {% if comp_1 %}is-completed{% elif acc_1 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(1)" role="button" tabindex="0">
+              {% for m in purva_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
                 <div class="card-status-icon">
-                  {% if comp_1 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_1 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
                 </div>
                 <div class="card-body">
-                  <img src="{{ url_for('static', filename='images/stage_headers/mandala_1_header.jpg') }}" alt="Mandala 1" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">Mandala 1</div>
-                  <div class="card-days">48 Days</div>
-                  <div class="card-essence">Asana Siddhi &amp; Prana Stillness</div>
-                  <div class="card-status-text">{% if comp_1 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_1 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
+                  <img src="{{ m.image or url_for('static', filename='images/stage_headers/mandala_' ~ m.mandala_number ~ '_header.jpg') }}" alt="{{ m.title }}" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'purva') }}
                 </div>
               </div>
 
-              <!-- Flow Arrow -->
+              {% if not loop.last %}
               <div class="flow-arrow">
                 <svg viewBox="0 0 36 24" fill="none">
                   <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
-
-              <!-- Mandala 2 -->
-              <div class="stage-card {% if comp_2 %}is-completed{% elif acc_2 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(2)" role="button" tabindex="0">
-                <div class="card-status-icon">
-                  {% if comp_2 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_2 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
-                </div>
-                <div class="card-body">
-                  <img src="{{ url_for('static', filename='images/stage_headers/mandala_2_header.jpg') }}" alt="Mandala 2" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">Mandala 2</div>
-                  <div class="card-days">48 Days</div>
-                  <div class="card-essence">Internal Purification &amp; Spanda</div>
-                  <div class="card-status-text">{% if comp_2 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_2 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
-                </div>
-              </div>
-
-              <!-- Flow Arrow -->
-              <div class="flow-arrow">
-                <svg viewBox="0 0 36 24" fill="none">
-                  <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </div>
-
-              <!-- Mandala 3 -->
-              <div class="stage-card {% if comp_3 %}is-completed{% elif acc_3 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(3)" role="button" tabindex="0">
-                <div class="card-status-icon">
-                  {% if comp_3 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_3 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
-                </div>
-                <div class="card-body">
-                  <img src="{{ url_for('static', filename='images/stage_headers/mandala_3_header.jpg') }}" alt="Mandala 3" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">Mandala 3</div>
-                  <div class="card-days">48 Days</div>
-                  <div class="card-essence">Foundational Mastery &amp; Grounding</div>
-                  <div class="card-status-text">{% if comp_3 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_3 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
-                </div>
-              </div>
+              {% endif %}
+              {% endfor %}
             </div>
 
-            <div class="flow-marker" title="Phase I Milestone">
+            <div class="flow-marker" title="Purva Charan Milestone">
               <i class="fas fa-check"></i>
             </div>
           </div>
@@ -1662,85 +2182,106 @@
           </div>
         </div>
 
-        <!-- ===== PHASE 2: RUDRAKSHA DIKSHA 8 & 11 MUKHI ===== -->
+        <!-- ================================================================== -->
+        <!-- ===== PHASE II: PRATHAM CHARANA & RUDRAKSHA DIKSHAS ===== -->
+        <!-- ================================================================== -->
+
+        <!-- STAGE 1 OF PHASE II: PRATHAM CHARANA DIKSHA -->
         <div class="phase-section">
+          {% if not pratham_unlocked %}
+          <div class="exploding-gateway-card locked">
+            <div class="gateway-icon"><i class="fas fa-gem"></i></div>
+            <div class="gateway-content">
+              <div class="gateway-badge">PRATHAM CHARANA GATEWAY · LOCKED 🔒</div>
+              <h3 class="gateway-title">Pratham Charana Diksha</h3>
+              <p class="gateway-desc">
+                This sacred gateway explodes into <strong>3 Sacred Mandalas minimum</strong> (Mandala 1 · Inception, Mandala 2 · Deepening, Mandala 3 · Purnata) once you complete all Mandalas in Purva Charan.
+              </p>
+              <div class="gateway-progress-pill">
+                <i class="fas fa-hourglass-start"></i> Prerequisite: Complete all Purva Charan Mandalas (48 days each)
+              </div>
+            </div>
+            {% if is_admin %}
+            <div class="gateway-admin-action">
+              <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockCharana('pratham')">
+                <i class="fas fa-bolt"></i> Admin Override: Unlock Pratham Charana Now
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
           <div class="phase-header-bar diksha">
             <div class="phase-header-left">
               <div class="phase-icon-badge">
                 <i class="fas fa-gem"></i>
               </div>
-              <span class="phase-header-title">Phase II · Pratham Charana — Rudraksha Diksha — 8 &amp; 11 Mukhi</span>
+              <span class="phase-header-title">Pratham Charana Diksha</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('pratham')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
             </div>
-            <span class="phase-meta-pill">3 Sacred Stages · Transmission</span>
+            <span class="phase-meta-pill">{{ pratham_mandalas|length }} Mandalas · Exploded Gateway</span>
+            {{ render_charana_status_bar('pratham') }}
           </div>
 
           <div class="flow-row">
-            <div class="flow-marker" title="Diksha Stream">
+            <div class="flow-marker" title="Pratham Charana Stream">
               <i class="fas fa-play"></i>
             </div>
 
             <div class="flow-cards">
-              <!-- Pratham Charana -->
-              <div class="stage-card {% if comp_7 %}is-completed{% elif acc_7 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(7)" role="button" tabindex="0">
+              {% for m in pratham_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
                 <div class="card-status-icon">
-                  {% if comp_7 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_7 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
                 </div>
+                {% if m.is_custom and is_admin %}
+                <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deleteCustomMandala({{ m.custom_id }})" title="Delete custom mandala">&times;</button>
+                {% endif %}
                 <div class="card-body diksha-body">
-                  <img src="{{ url_for('static', filename='images/pratam_charana_header.jpg') }}" alt="Pratham Charana" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">Pratham Charana</div>
-                  <div class="card-days">Diksha Initiation</div>
-                  <div class="card-essence">Guru Sankalpa &amp; Lineage Transmission</div>
-                  <div class="card-status-text">{% if comp_7 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_7 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
+                  <img src="{{ m.image or url_for('static', filename='images/pratam_charana_header.jpg') }}" alt="{{ m.title }}" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'pratham') }}
                 </div>
               </div>
 
-              <!-- Flow Arrow -->
+              {% if not loop.last %}
               <div class="flow-arrow">
                 <svg viewBox="0 0 36 24" fill="none">
                   <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
-
-              <!-- 8 Mukhi -->
-              <div class="stage-card {% if comp_4 %}is-completed{% elif acc_4 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(4)" role="button" tabindex="0">
-                <div class="card-status-icon">
-                  {% if comp_4 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_4 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
-                </div>
-                <div class="card-body rudraksha-body">
-                  <img src="{{ url_for('static', filename='images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg') }}" alt="8 Mukhi Rudraksha" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">8 Mukhi Rudraksha</div>
-                  <div class="card-days">Lord Ganesha &amp; Ashta Bhairava</div>
-                  <div class="card-essence">Obstacle Dissolution &amp; Grounding</div>
-                  <div class="card-status-text">{% if comp_4 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_4 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
-                </div>
-              </div>
-
-              <!-- Flow Arrow -->
-              <div class="flow-arrow">
-                <svg viewBox="0 0 36 24" fill="none">
-                  <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </div>
-
-              <!-- 11 Mukhi -->
-              <div class="stage-card {% if comp_5 %}is-completed{% elif acc_5 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(5)" role="button" tabindex="0">
-                <div class="card-status-icon">
-                  {% if comp_5 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_5 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
-                </div>
-                <div class="card-body rudraksha-body">
-                  <img src="{{ url_for('static', filename='images/rudraksha/rudrakha_11_mukhi.jpeg') }}" alt="11 Mukhi Rudraksha" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">11 Mukhi Rudraksha</div>
-                  <div class="card-days">Ekadasha Rudra Spanda</div>
-                  <div class="card-essence">Fearlessness &amp; Psychic Protection</div>
-                  <div class="card-status-text">{% if comp_5 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_5 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
-                </div>
-              </div>
+              {% endif %}
+              {% endfor %}
             </div>
 
-            <div class="flow-marker" title="Phase II Milestone">
+            <div class="flow-marker" title="Pratham Charana Milestone">
               <i class="fas fa-check"></i>
             </div>
           </div>
+          {% endif %}
         </div>
 
         <!-- Section Connector Pulse -->
@@ -1751,85 +2292,530 @@
           </div>
         </div>
 
-        <!-- ===== PHASE 3: DUTIYA CHARANA & BEYOND ===== -->
+        <!-- STAGE 2 OF PHASE II: 8 MUKHI RUDRAKSHA DIKSHA -->
         <div class="phase-section">
+          {% if not rudraksha_8_unlocked %}
+          <div class="exploding-gateway-card locked">
+            <div class="gateway-icon"><i class="fas fa-shield-alt"></i></div>
+            <div class="gateway-content">
+              <div class="gateway-badge">8 MUKHI RUDRAKSHA GATEWAY · LOCKED 🔒</div>
+              <h3 class="gateway-title">8 Mukhi Rudraksha Diksha — Ashta Murti Bhairava</h3>
+              <p class="gateway-desc">
+                This sacred gateway explodes into <strong>3 Sacred Mandalas minimum</strong> (Ashta Murti Invocation, Tapasya Deepening, Bhairava Grounding) once you complete all Mandalas in Pratham Charana.
+              </p>
+              <div class="gateway-progress-pill">
+                <i class="fas fa-hourglass-start"></i> Prerequisite: Complete all Pratham Charana Mandalas
+              </div>
+            </div>
+            {% if is_admin %}
+            <div class="gateway-admin-action">
+              <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockCharana('rudraksha_8')">
+                <i class="fas fa-bolt"></i> Admin Override: Unlock 8 Mukhi Rudraksha Now
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="phase-header-bar diksha">
+            <div class="phase-header-left">
+              <div class="phase-icon-badge">
+                <i class="fas fa-shield-alt"></i>
+              </div>
+              <span class="phase-header-title">8 Mukhi Rudraksha Diksha · Ashta Murti Bhairava</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('rudraksha_8')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
+            </div>
+            <span class="phase-meta-pill">{{ rudraksha_8_mandalas|length }} Mandalas · Exploded Gateway</span>
+            {{ render_charana_status_bar('rudraksha_8') }}
+          </div>
+
+          <div class="flow-row">
+            <div class="flow-marker" title="8 Mukhi Stream">
+              <i class="fas fa-play"></i>
+            </div>
+
+            <div class="flow-cards">
+              {% for m in rudraksha_8_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
+                <div class="card-status-icon">
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
+                </div>
+                {% if m.is_custom and is_admin %}
+                <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deleteCustomMandala({{ m.custom_id }})" title="Delete custom mandala">&times;</button>
+                {% endif %}
+                <div class="card-body diksha-body">
+                  <img src="{{ m.image or url_for('static', filename='images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg') }}" alt="{{ m.title }}" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'rudraksha_8') }}
+                </div>
+              </div>
+
+              {% if not loop.last %}
+              <div class="flow-arrow">
+                <svg viewBox="0 0 36 24" fill="none">
+                  <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              {% endif %}
+              {% endfor %}
+            </div>
+
+            <div class="flow-marker" title="8 Mukhi Milestone">
+              <i class="fas fa-check"></i>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Section Connector Pulse -->
+        <div class="section-connector">
+          <div class="connector-pulse">
+            <div class="connector-line"></div>
+            <i class="fas fa-chevron-down" style="font-size: 0.8rem;"></i>
+          </div>
+        </div>
+
+        <!-- STAGE 3 OF PHASE II: 11 MUKHI RUDRAKSHA DIKSHA -->
+        <div class="phase-section">
+          {% if not rudraksha_11_unlocked %}
+          <div class="exploding-gateway-card locked">
+            <div class="gateway-icon"><i class="fas fa-bolt"></i></div>
+            <div class="gateway-content">
+              <div class="gateway-badge">11 MUKHI RUDRAKSHA GATEWAY · LOCKED 🔒</div>
+              <h3 class="gateway-title">11 Mukhi Rudraksha Diksha — Ekadasha Rudra Armor</h3>
+              <p class="gateway-desc">
+                This sacred gateway explodes into <strong>3 Sacred Mandalas minimum</strong> (Ekadasha Rudra Awakening, Prana Fortification, Supreme Shield) once you complete all Mandalas in 8 Mukhi Diksha.
+              </p>
+              <div class="gateway-progress-pill">
+                <i class="fas fa-hourglass-start"></i> Prerequisite: Complete all 8 Mukhi Rudraksha Mandalas
+              </div>
+            </div>
+            {% if is_admin %}
+            <div class="gateway-admin-action">
+              <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockCharana('rudraksha_11')">
+                <i class="fas fa-bolt"></i> Admin Override: Unlock 11 Mukhi Rudraksha Now
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="phase-header-bar diksha">
+            <div class="phase-header-left">
+              <div class="phase-icon-badge">
+                <i class="fas fa-bolt"></i>
+              </div>
+              <span class="phase-header-title">11 Mukhi Rudraksha Diksha · Ekadasha Rudra Shield</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('rudraksha_11')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
+            </div>
+            <span class="phase-meta-pill">{{ rudraksha_11_mandalas|length }} Mandalas · Exploded Gateway</span>
+            {{ render_charana_status_bar('rudraksha_11') }}
+          </div>
+
+          <div class="flow-row">
+            <div class="flow-marker" title="11 Mukhi Stream">
+              <i class="fas fa-play"></i>
+            </div>
+
+            <div class="flow-cards">
+              {% for m in rudraksha_11_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
+                <div class="card-status-icon">
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
+                </div>
+                {% if m.is_custom and is_admin %}
+                <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deleteCustomMandala({{ m.custom_id }})" title="Delete custom mandala">&times;</button>
+                {% endif %}
+                <div class="card-body diksha-body">
+                  <img src="{{ m.image or url_for('static', filename='images/rudraksha/rudrakha_11_mukhi.jpeg') }}" alt="{{ m.title }}" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'rudraksha_11') }}
+                </div>
+              </div>
+
+              {% if not loop.last %}
+              <div class="flow-arrow">
+                <svg viewBox="0 0 36 24" fill="none">
+                  <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              {% endif %}
+              {% endfor %}
+            </div>
+
+            <div class="flow-marker" title="11 Mukhi Milestone">
+              <i class="fas fa-check"></i>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Section Connector Pulse -->
+        <div class="section-connector">
+          <div class="connector-pulse">
+            <div class="connector-line"></div>
+            <i class="fas fa-chevron-down" style="font-size: 0.8rem;"></i>
+          </div>
+        </div>
+
+        <!-- ================================================================== -->
+        <!-- ===== PHASE III: DUTIYA CHARANA, DEVA MANI & TRITIYA CHARANA ===== -->
+        <!-- ================================================================== -->
+
+        <!-- STAGE 1 OF PHASE III: DUTIYA CHARANA -->
+        <div class="phase-section">
+          {% if not dutiya_unlocked %}
+          <div class="exploding-gateway-card locked">
+            <div class="gateway-icon"><i class="fas fa-mountain"></i></div>
+            <div class="gateway-content">
+              <div class="gateway-badge">DUTIYA CHARANA GATEWAY · LOCKED 🔒</div>
+              <h3 class="gateway-title">Dutiya Charana — Deep Antar-Sadhana</h3>
+              <p class="gateway-desc">
+                This sacred gateway explodes into <strong>3 Sacred Mandalas minimum</strong> (Antar-Sadhana Inception, Mouna & Stillness, Spanda Realization) once you complete all Mandalas in 11 Mukhi Diksha.
+              </p>
+              <div class="gateway-progress-pill">
+                <i class="fas fa-hourglass-start"></i> Prerequisite: Complete all 11 Mukhi Rudraksha Mandalas
+              </div>
+            </div>
+            {% if is_admin %}
+            <div class="gateway-admin-action">
+              <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockCharana('dutiya')">
+                <i class="fas fa-bolt"></i> Admin Override: Unlock Dutiya Charana Now
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
           <div class="phase-header-bar">
             <div class="phase-header-left">
               <div class="phase-icon-badge">
                 <i class="fas fa-mountain"></i>
               </div>
-              <span class="phase-header-title">Phase III · Dutiya Charana &amp; Beyond — 14 Mukhi &amp; Tritiya Charana</span>
+              <span class="phase-header-title">Dutiya Charana · Deep Antar-Sadhana</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('dutiya')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
             </div>
-            <span class="phase-meta-pill">3 Supreme Stages · Mahasiddha Union</span>
+            <span class="phase-meta-pill">{{ dutiya_mandalas|length }} Mandalas · Exploded Gateway</span>
+            {{ render_charana_status_bar('dutiya') }}
           </div>
 
           <div class="flow-row">
-            <div class="flow-marker" title="Ascent Stream">
+            <div class="flow-marker" title="Dutiya Stream">
               <i class="fas fa-play"></i>
             </div>
 
             <div class="flow-cards">
-              <!-- Dutiya Charana -->
-              <div class="stage-card {% if comp_8 %}is-completed{% elif acc_8 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(8)" role="button" tabindex="0">
+              {% for m in dutiya_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
                 <div class="card-status-icon">
-                  {% if comp_8 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_8 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
                 </div>
+                {% if m.is_custom and is_admin %}
+                <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deleteCustomMandala({{ m.custom_id }})" title="Delete custom mandala">&times;</button>
+                {% endif %}
                 <div class="card-body charana-body">
-                  <img src="{{ url_for('static', filename='images/bhairava_black.jpg') }}" alt="Dutiya Charana" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">Dutiya Charana</div>
-                  <div class="card-days">Deep Antar-Sadhana</div>
-                  <div class="card-essence">Inner Mouna &amp; Chidakasha Contemplation</div>
-                  <div class="card-status-text">{% if comp_8 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_8 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
+                  <img src="{{ m.image or url_for('static', filename='images/bhairava_black.jpg') }}" alt="{{ m.title }}" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'dutiya') }}
                 </div>
               </div>
 
-              <!-- Flow Arrow -->
+              {% if not loop.last %}
               <div class="flow-arrow">
                 <svg viewBox="0 0 36 24" fill="none">
                   <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
+              {% endif %}
+              {% endfor %}
+            </div>
 
-              <!-- 14 Mukhi -->
-              <div class="stage-card {% if comp_6 %}is-completed{% elif acc_6 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(6)" role="button" tabindex="0">
+            <div class="flow-marker" title="Dutiya Milestone">
+              <i class="fas fa-check"></i>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Section Connector Pulse -->
+        <div class="section-connector">
+          <div class="connector-pulse">
+            <div class="connector-line"></div>
+            <i class="fas fa-chevron-down" style="font-size: 0.8rem;"></i>
+          </div>
+        </div>
+
+        <!-- STAGE 2 OF PHASE III: 14 MUKHI RUDRAKSHA DIKSHA -->
+        <div class="phase-section">
+          {% if not rudraksha_14_unlocked %}
+          <div class="exploding-gateway-card locked">
+            <div class="gateway-icon"><i class="fas fa-eye"></i></div>
+            <div class="gateway-content">
+              <div class="gateway-badge">14 MUKHI RUDRAKSHA GATEWAY · LOCKED 🔒</div>
+              <h3 class="gateway-title">14 Mukhi Rudraksha Diksha — Deva Mani Gateway</h3>
+              <p class="gateway-desc">
+                This supreme gateway explodes into <strong>3 Sacred Mandalas minimum</strong> (Deva Mani Gateway, Third Eye Illumination, Ajna Siddhi & Intuition) once you complete all Mandalas in Dutiya Charana.
+              </p>
+              <div class="gateway-progress-pill">
+                <i class="fas fa-hourglass-start"></i> Prerequisite: Complete all Dutiya Charana Mandalas
+              </div>
+            </div>
+            {% if is_admin %}
+            <div class="gateway-admin-action">
+              <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockCharana('rudraksha_14')">
+                <i class="fas fa-bolt"></i> Admin Override: Unlock 14 Mukhi Rudraksha Now
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="phase-header-bar diksha">
+            <div class="phase-header-left">
+              <div class="phase-icon-badge">
+                <i class="fas fa-eye"></i>
+              </div>
+              <span class="phase-header-title">14 Mukhi Rudraksha Diksha · Deva Mani Gateway</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('rudraksha_14')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
+            </div>
+            <span class="phase-meta-pill">{{ rudraksha_14_mandalas|length }} Mandalas · Exploded Gateway</span>
+            {{ render_charana_status_bar('rudraksha_14') }}
+          </div>
+
+          <div class="flow-row">
+            <div class="flow-marker" title="14 Mukhi Stream">
+              <i class="fas fa-play"></i>
+            </div>
+
+            <div class="flow-cards">
+              {% for m in rudraksha_14_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
                 <div class="card-status-icon">
-                  {% if comp_6 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_6 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
                 </div>
-                <div class="card-body rudraksha-body">
-                  <img src="{{ url_for('static', filename='images/rudraksha/rudarakha_14_muki.jpeg') }}" alt="14 Mukhi Rudraksha" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">14 Mukhi Rudraksha</div>
-                  <div class="card-days">Deva Mani · Ajna Awakening</div>
-                  <div class="card-essence">Third Eye Opening &amp; Direct Intuition</div>
-                  <div class="card-status-text">{% if comp_6 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_6 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
+                {% if m.is_custom and is_admin %}
+                <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deleteCustomMandala({{ m.custom_id }})" title="Delete custom mandala">&times;</button>
+                {% endif %}
+                <div class="card-body diksha-body">
+                  <img src="{{ m.image or url_for('static', filename='images/rudraksha/rudarakha_14_muki.jpeg') }}" alt="{{ m.title }}" class="rudraksha-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'rudraksha_14') }}
                 </div>
               </div>
 
-              <!-- Flow Arrow -->
+              {% if not loop.last %}
               <div class="flow-arrow">
                 <svg viewBox="0 0 36 24" fill="none">
                   <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
+              {% endif %}
+              {% endfor %}
+            </div>
 
-              <!-- Tritiya Charana -->
-              <div class="stage-card {% if comp_9 %}is-completed{% elif acc_9 %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick(9)" role="button" tabindex="0">
+            <div class="flow-marker" title="14 Mukhi Milestone">
+              <i class="fas fa-check"></i>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Section Connector Pulse -->
+        <div class="section-connector">
+          <div class="connector-pulse">
+            <div class="connector-line"></div>
+            <i class="fas fa-chevron-down" style="font-size: 0.8rem;"></i>
+          </div>
+        </div>
+
+        <!-- STAGE 3 OF PHASE III: TRITIYA CHARANA -->
+        <div class="phase-section">
+          {% if not tritiya_unlocked %}
+          <div class="exploding-gateway-card locked">
+            <div class="gateway-icon"><i class="fas fa-flag-checkered"></i></div>
+            <div class="gateway-content">
+              <div class="gateway-badge">TRITIYA CHARANA GATEWAY · LOCKED 🔒</div>
+              <h3 class="gateway-title">Tritiya Charana — Purna Samadhi &amp; Supreme Union</h3>
+              <p class="gateway-desc">
+                This supreme gateway explodes into <strong>3 Sacred Mandalas minimum</strong> (Sahaja Samadhi, Non-Dual Drishti, Sarvam Bhairava Swaroopam) once you complete all Mandalas in 14 Mukhi Diksha.
+              </p>
+              <div class="gateway-progress-pill">
+                <i class="fas fa-hourglass-start"></i> Prerequisite: Complete all 14 Mukhi Rudraksha Mandalas
+              </div>
+            </div>
+            {% if is_admin %}
+            <div class="gateway-admin-action">
+              <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockCharana('tritiya')">
+                <i class="fas fa-bolt"></i> Admin Override: Unlock Tritiya Charana Now
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="phase-header-bar">
+            <div class="phase-header-left">
+              <div class="phase-icon-badge">
+                <i class="fas fa-flag-checkered"></i>
+              </div>
+              <span class="phase-header-title">Tritiya Charana · Purna Samadhi &amp; Supreme Union</span>
+              {% if is_admin %}
+              <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('tritiya')">
+                <i class="fas fa-plus"></i> Add Mandala
+              </button>
+              {% endif %}
+            </div>
+            <span class="phase-meta-pill">{{ tritiya_mandalas|length }} Mandalas · Supreme Union</span>
+            {{ render_charana_status_bar('tritiya') }}
+          </div>
+
+          <div class="flow-row">
+            <div class="flow-marker" title="Final Ascent">
+              <i class="fas fa-play"></i>
+            </div>
+
+            <div class="flow-cards">
+              {% for m in tritiya_mandalas %}
+              <div class="stage-card {% if m.is_completed %}is-completed{% elif m.is_accessible %}is-accessible{% elif is_auth %}is-locked{% endif %}" onclick="handleStageCardClick({{ m.stage_id }})" role="button" tabindex="0">
                 <div class="card-status-icon">
-                  {% if comp_9 %}<i class="fas fa-check" style="color:var(--admin-success);"></i>{% elif acc_9 %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>{% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>{% else %}<i class="fas fa-om"></i>{% endif %}
+                  {% if m.is_completed %}<i class="fas fa-check" style="color:var(--admin-success);"></i>
+                  {% elif m.is_accessible %}<i class="fas fa-unlock" style="color:var(--gold-bright);"></i>
+                  {% elif is_auth %}<i class="fas fa-lock" style="color:#9ca3af;"></i>
+                  {% else %}<i class="fas fa-om"></i>{% endif %}
                 </div>
+                {% if m.is_custom and is_admin %}
+                <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deleteCustomMandala({{ m.custom_id }})" title="Delete custom mandala">&times;</button>
+                {% endif %}
                 <div class="card-body charana-body">
-                  <img src="{{ url_for('static', filename='images/bhairava_eight_hands.jpeg') }}" alt="Tritiya Charana" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
-                  <div class="card-title">Tritiya Charana</div>
-                  <div class="card-days">Purna Samadhi &amp; Union</div>
-                  <div class="card-essence">Sarvam Bhairava Swaroopam Realization</div>
-                  <div class="card-status-text">{% if comp_9 %}<span style="color:#34d399;">Completed ✓</span>{% elif acc_9 %}<span class="gold">Unlocked · Enter Portal →</span>{% elif is_auth %}<span style="color:#9ca3af;">Locked 🔒 · Tap to Request</span>{% else %}Ready · Tap to Explore{% endif %}</div>
+                  <img src="{{ m.image or url_for('static', filename='images/bhairava_eight_hands.jpeg') }}" alt="{{ m.title }}" class="mandala-img" onerror="this.src='/static/images/logo.jpeg'" />
+                  <div class="card-title">{{ m.title }}</div>
+                  <div class="card-days">{{ m.duration_days }} Days</div>
+                  <div class="card-essence">{{ m.essence }}</div>
+                  <div class="card-status-text">
+                    {% if m.is_completed %}
+                      <span style="color:#34d399;">Completed ✓</span>
+                    {% elif m.is_accessible %}
+                      <span class="gold">Unlocked · Enter Portal →</span>
+                    {% elif is_auth %}
+                      {% if m.can_request_next %}
+                        <span class="gold" style="font-weight: 600;">Eligible to Request ✓</span>
+                      {% else %}
+                        <span style="color:#f59e0b;"><i class="fas fa-hourglass-half"></i> Day {{ m.days_elapsed }} of 48 ({{ m.days_remaining }}d left)</span>
+                      {% endif %}
+                    {% else %}
+                      Ready · Tap to Explore
+                    {% endif %}
+                  </div>
+                  {{ render_mandala_actions(m, 'tritiya') }}
                 </div>
               </div>
+
+              {% if not loop.last %}
+              <div class="flow-arrow">
+                <svg viewBox="0 0 36 24" fill="none">
+                  <path d="M0 12 H28 M22 5 L30 12 L22 19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              {% endif %}
+              {% endfor %}
             </div>
 
             <div class="flow-marker" title="Highest Fulfillment">
               <i class="fas fa-flag-checkered"></i>
             </div>
           </div>
+          {% endif %}
         </div>
 
       </div><!-- /.flow-journey -->
@@ -1872,6 +2858,68 @@
           </div>
         </div>
       </div>
+
+      {% if is_auth %}
+      <!-- Spiritual Journey Logs: Mapped Vows, Completed Experiences & Incomplete Mandala Logs -->
+      <div class="orientation-card" id="spiritual-journey-logs" style="margin-top: 1.5rem;">
+        <div class="orientation-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+          <span>📜 Spiritual Journey Logs &amp; Mandala Records</span>
+          <a href="/auth/profile" style="font-size:0.82rem; color:var(--gold-bright); text-decoration:none;">View Full History &amp; Journals in Profile →</a>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem;">
+          <div style="background:rgba(12,9,16,0.75); border:1px solid rgba(212,166,74,0.22); border-radius:12px; padding:1rem;">
+            <h4 style="margin:0 0 0.6rem; color:var(--gold-bright); font-size:0.98rem;"><i class="fas fa-scroll"></i> Mapped Mandala Vows ({{ user_vows|length }})</h4>
+            {% if user_vows %}
+              <div style="display:flex; flex-direction:column; gap:0.55rem;">
+                {% for v in user_vows[:5] %}
+                <div style="font-size:0.82rem; border-bottom:1px dashed rgba(212,166,74,0.16); padding-bottom:0.45rem;">
+                  <strong style="color:var(--paper-bright);">{{ (v.charana or 'purva')|replace('_', ' ')|title }} · Mandala {{ v.mandala_number or 1 }}</strong>
+                  <span style="float:right; color:{{ '#6ee7b7' if v.status == 'completed' else ('#fbbf24' if v.status == 'incomplete' else '#f0d48a') }};">{{ (v.status or 'active')|title }}</span>
+                  <div style="color:var(--paper-dim);">Started: {{ v.sadhana_start_date }} · {{ v.sadhana_type }}</div>
+                </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p style="font-size:0.82rem; color:var(--paper-dim); margin:0;">No Mandala Vow recorded yet. Click "Take Vow" on any unlocked Mandala card.</p>
+            {% endif %}
+          </div>
+
+          <div style="background:rgba(12,9,16,0.75); border:1px solid rgba(16,185,129,0.22); border-radius:12px; padding:1rem;">
+            <h4 style="margin:0 0 0.6rem; color:#6ee7b7; font-size:0.98rem;"><i class="fas fa-check-circle"></i> Completed Mandalas ({{ completed_mandala_logs|length }})</h4>
+            {% if completed_mandala_logs %}
+              <div style="display:flex; flex-direction:column; gap:0.55rem;">
+                {% for c in completed_mandala_logs[:5] %}
+                <div style="font-size:0.82rem; border-bottom:1px dashed rgba(16,185,129,0.18); padding-bottom:0.45rem;">
+                  <strong style="color:var(--paper-bright);">{{ c.charana|replace('_', ' ')|title }} · Mandala {{ c.mandala_number }}</strong>
+                  <div style="color:var(--paper-dim);">Completed: {{ c.ended_at or 'Recorded' }} ({{ c.days_elapsed }}d)</div>
+                  {% if c.experience_text %}<div style="color:#d8cfbe; font-style:italic; margin-top:2px;">"{{ c.experience_text[:120] }}{% if c.experience_text|length > 120 %}...{% endif %}"</div>{% endif %}
+                </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p style="font-size:0.82rem; color:var(--paper-dim); margin:0;">Completed Mandalas and shared experiences will appear here.</p>
+            {% endif %}
+          </div>
+
+          <div style="background:rgba(12,9,16,0.75); border:1px solid rgba(245,158,11,0.25); border-radius:12px; padding:1rem;">
+            <h4 style="margin:0 0 0.6rem; color:#fcd34d; font-size:0.98rem;"><i class="fas fa-rotate-right"></i> Incomplete Mandala Logs ({{ incomplete_mandala_logs|length }})</h4>
+            {% if incomplete_mandala_logs %}
+              <div style="display:flex; flex-direction:column; gap:0.55rem;">
+                {% for inc in incomplete_mandala_logs[:5] %}
+                <div style="font-size:0.82rem; border-bottom:1px dashed rgba(245,158,11,0.18); padding-bottom:0.45rem;">
+                  <strong style="color:var(--paper-bright);">{{ inc.charana|replace('_', ' ')|title }} · Mandala {{ inc.mandala_number }} (Attempt #{{ inc.attempt_number }})</strong>
+                  <div style="color:var(--paper-dim);">{{ inc.started_at }} → {{ inc.ended_at or 'Ended' }}</div>
+                  {% if inc.incomplete_reason %}<div style="color:#fde68a;">Reason: {{ inc.incomplete_reason }}</div>{% endif %}
+                </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p style="font-size:0.82rem; color:var(--paper-dim); margin:0;">No incomplete or reinitiated Mandala logs recorded.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
 
     </div><!-- /.accordion-panel -->
   </div><!-- /#bhairava-krama-section -->
@@ -2160,13 +3208,150 @@
     </div>
   </div>
 </div>
+
+<!-- ========================================================================
+     ADMIN: ADD CUSTOM MANDALA MODAL
+     ======================================================================== -->
+<div class="custom-mandala-modal" id="add-mandala-modal" onclick="closeAddMandalaModal(event)">
+  <div class="custom-modal-card" onclick="event.stopPropagation()">
+    <div class="modal-card-head">
+      <h3><i class="fas fa-sparkles gold"></i> Add Mandala to <span id="add-modal-charana-name">Charana</span></h3>
+      <button type="button" class="close-x" onclick="closeAddMandalaModal()" aria-label="Close">&times;</button>
+    </div>
+    <form id="add-mandala-form" onsubmit="submitAddMandala(event)">
+      <input type="hidden" id="custom-user-id" value="{{ target_user.id if target_user else (current_user.id if current_user.is_authenticated else '') }}" />
+      <div class="form-group">
+        <label for="custom-charana">Target Charana</label>
+        <select id="custom-charana" class="form-select" required onchange="handleCharanaSelectChange(this.value)">
+          <option value="purva">Purva Charan (Foundation)</option>
+          <option value="pratham">Pratham Charana Diksha</option>
+          <option value="rudraksha_8">8 Mukhi Rudraksha Diksha</option>
+          <option value="rudraksha_11">11 Mukhi Rudraksha Diksha</option>
+          <option value="dutiya">Dutiya Charana (Antar-Sadhana)</option>
+          <option value="rudraksha_14">14 Mukhi Rudraksha Diksha</option>
+          <option value="tritiya">Tritiya Charana (Supreme Union)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group half">
+          <label for="custom-mandala-num">Mandala Number</label>
+          <input type="number" id="custom-mandala-num" class="form-input" min="1" value="4" required />
+        </div>
+        <div class="form-group half">
+          <label for="custom-duration">Discipline Duration (Days)</label>
+          <input type="number" id="custom-duration" class="form-input" min="1" value="48" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="custom-title">Mandala Title</label>
+        <input type="text" id="custom-title" class="form-input" placeholder="e.g. Mandala 4 · Deepening Tapasya" required />
+      </div>
+      <div class="form-group">
+        <label for="custom-essence">Spiritual Essence / Focus</label>
+        <input type="text" id="custom-essence" class="form-input" placeholder="e.g. Asana Siddhi, Nadi Shuddhi &amp; Deepened Japa" />
+      </div>
+      <div class="form-check">
+        <label>
+          <input type="checkbox" id="custom-accessible" checked />
+          <span>Grant Immediate Access (Unlock for this seeker)</span>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-cancel" onclick="closeAddMandalaModal()">Cancel</button>
+        <button type="submit" class="btn-gold" id="btn-save-mandala"><i class="fas fa-check"></i> Add Mandala Card</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========================================================================
+     SADHAKA: COMPLETE MANDALA & EXPERIENCE MODAL
+     ======================================================================== -->
+<div class="custom-mandala-modal" id="complete-mandala-modal" onclick="if(event.target===this) closeCompleteMandalaModal()">
+  <div class="custom-modal-card" onclick="event.stopPropagation()">
+    <div class="modal-card-head">
+      <h3><i class="fas fa-check-circle gold"></i> Complete <span id="comp-modal-label">Mandala</span></h3>
+      <button type="button" class="close-x" onclick="closeCompleteMandalaModal()" aria-label="Close">&times;</button>
+    </div>
+    <form onsubmit="submitCompleteMandala(event)">
+      <input type="hidden" id="comp-charana" />
+      <input type="hidden" id="comp-mandala-num" />
+      <div class="form-group">
+        <label for="comp-experience">Share Your Mandala Experience (Optional)</label>
+        <textarea id="comp-experience" class="form-input" rows="4" placeholder="Share your inner experiences, steadiness, or reflections from completing this 48-day Mandala..."></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-cancel" onclick="closeCompleteMandalaModal()">Cancel</button>
+        <button type="submit" class="btn-gold" id="btn-submit-complete-mandala"><i class="fas fa-check"></i> Mark Mandala Completed</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========================================================================
+     SADHAKA: REINITIATE MANDALA MODAL
+     ======================================================================== -->
+<div class="custom-mandala-modal" id="reinitiate-mandala-modal" onclick="if(event.target===this) closeReinitiateMandalaModal()">
+  <div class="custom-modal-card" onclick="event.stopPropagation()">
+    <div class="modal-card-head">
+      <h3><i class="fas fa-rotate-right gold"></i> Reinitiate <span id="reinit-modal-label">Mandala</span></h3>
+      <button type="button" class="close-x" onclick="closeReinitiateMandalaModal()" aria-label="Close">&times;</button>
+    </div>
+    <form onsubmit="submitReinitiateMandala(event)">
+      <input type="hidden" id="reinit-charana" />
+      <input type="hidden" id="reinit-mandala-num" />
+      <p style="font-size:0.86rem; color:var(--paper-dim); margin:0 0 12px;">
+        If you were unable to maintain the unbroken Mandala cycle, your current attempt will be archived in your Incomplete Mandala Logs and a fresh cycle will begin.
+      </p>
+      <div class="form-group">
+        <label for="reinit-reason">Reason / Note for Log (Optional)</label>
+        <textarea id="reinit-reason" class="form-input" rows="3" placeholder="e.g., Missed daily practice due to travel/illness; restarting with renewed sankalpa..."></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-cancel" onclick="closeReinitiateMandalaModal()">Cancel</button>
+        <button type="submit" class="btn-gold" id="btn-submit-reinit-mandala"><i class="fas fa-rotate-right"></i> Log Incomplete &amp; Reinitiate</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========================================================================
+     SADHAKA: SUBMIT CHARANA COMPLETION TO GURUJI MODAL
+     ======================================================================== -->
+<div class="custom-mandala-modal" id="submit-charana-modal" onclick="if(event.target===this) closeCharanaSubmitModal()">
+  <div class="custom-modal-card" onclick="event.stopPropagation()">
+    <div class="modal-card-head">
+      <h3><i class="fas fa-om gold"></i> Submit <span id="charana-sub-label">Charana</span> Completion</h3>
+      <button type="button" class="close-x" onclick="closeCharanaSubmitModal()" aria-label="Close">&times;</button>
+    </div>
+    <form onsubmit="submitCharanaCompletion(event)">
+      <input type="hidden" id="sub-charana-key" />
+      <div class="form-group">
+        <label for="sub-journey-summary">Sadhana Journey Details <span style="color:#f87171;">*</span></label>
+        <textarea id="sub-journey-summary" class="form-input" rows="3" required placeholder="Describe your Sadhana journey across the completed Mandalas..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="sub-experiences">Key Experiences <span style="color:#f87171;">*</span></label>
+        <textarea id="sub-experiences" class="form-input" rows="3" required placeholder="Share significant meditative, pranic, or inner experiences..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="sub-transformation">Transformation as a Sadhaka <span style="color:#f87171;">*</span></label>
+        <textarea id="sub-transformation" class="form-input" rows="3" required placeholder="How has this Charana transformed your awareness, conduct, and devotion?"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-cancel" onclick="closeCharanaSubmitModal()">Cancel</button>
+        <button type="submit" class="btn-gold" id="btn-submit-charana"><i class="fas fa-paper-plane"></i> Submit for Guruji Review</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
   // ==========================================================================
-  
-  // User stage accessibility map injected from backend
+  // Backend State & Maps
+  // ==========================================================================
   const USER_ACCESS = {
     1: {{ 'true' if acc_1 else 'false' }},
     2: {{ 'true' if acc_2 else 'false' }},
@@ -2182,10 +3367,43 @@
     103: {{ 'true' if acc_d3 else 'false' }}
   };
   const IS_AUTHENTICATED = {{ 'true' if is_auth else 'false' }};
+  const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+  const TARGET_USER_ID = {{ target_user.id if target_user else (current_user.id if current_user.is_authenticated else 'null') }};
+
+  // 48-Day Discipline State for Current Seeker
+  const MANDALA_DISCIPLINE = {
+    {% if current_user.is_authenticated %}
+      {% for c_key, m_list in [
+        ('purva', purva_mandalas),
+        ('pratham', pratham_mandalas),
+        ('rudraksha_8', rudraksha_8_mandalas),
+        ('rudraksha_11', rudraksha_11_mandalas),
+        ('dutiya', dutiya_mandalas),
+        ('rudraksha_14', rudraksha_14_mandalas),
+        ('tritiya', tritiya_mandalas)
+      ] %}
+        {% for m in m_list %}
+          {{ m.stage_id }}: {
+            charana: '{{ c_key }}',
+            number: {{ m.mandala_number }},
+            days_elapsed: {{ m.days_elapsed|default(0) }},
+            days_remaining: {{ m.days_remaining|default(0) }},
+            duration_days: {{ m.duration_days|default(48) }},
+            can_request: {{ 'true' if m.can_request_next else 'false' }},
+            can_submit_completion: {{ 'true' if m.can_submit_completion else 'false' }},
+            vow_taken: {{ 'true' if m.vow_taken else 'false' }},
+            is_completed: {{ 'true' if m.is_completed else 'false' }},
+            is_accessible: {{ 'true' if m.is_accessible else 'false' }}
+          },
+        {% endfor %}
+      {% endfor %}
+    {% endif %}
+  };
 
   function handleStageCardClick(stageId) {
-    const isAccessible = !!USER_ACCESS[stageId];
-    const portalUrl = stageId >= 100 ? `/devi-stage/${stageId - 100}` : `/stage/${stageId}`;
+    const disc = MANDALA_DISCIPLINE[stageId];
+    const isAccessible = !!USER_ACCESS[stageId] || Boolean(disc && disc.is_accessible);
+    const portalUrl = stageId >= 100 && stageId < 1000 ? `/devi-stage/${stageId - 100}` : `/stage/${stageId}`;
     if (isAccessible) {
       window.location.href = portalUrl;
     } else if (IS_AUTHENTICATED) {
@@ -2247,27 +3465,27 @@
   const STAGE_DATA = {
     1: {
       title: "Mandala 1 · Inception & Dawn",
-      badge: "PHASE I · FOUNDATION",
+      badge: "PHASE I · PURVA CHARAN",
       image: "/static/images/stage_headers/mandala_1_header.jpg",
       duration: "48 Days (Ardha: 21 Days)",
       focus: "Asana, Stillness & Japa",
-      desc: "The primary awakening of the sadhak. In this initial mandala, the seeker establishes a firm physical seat (Asana Siddhi) and lights the internal lamp of pure awareness. Daily Japa begins to harmonize the pranic sheath."
+      desc: "The primary awakening of the sadhak in Purva Charan. In this initial mandala, the seeker establishes a firm physical seat (Asana Siddhi) and lights the internal lamp of pure awareness. Daily Japa begins to harmonize the pranic sheath."
     },
     2: {
       title: "Mandala 2 · Divine Deepening",
-      badge: "PHASE I · FOUNDATION",
+      badge: "PHASE I · PURVA CHARAN",
       image: "/static/images/stage_headers/mandala_2_header.jpg",
       duration: "48 Days",
       focus: "Prana Alignment & Spanda",
-      desc: "Deepening of the vibration. The mind quiets as mantra resonance permeates the subtle channels (Nadis). The internal heat (Tapas) begins to dissolve ancient karmic latencies and emotional turbulence."
+      desc: "Deepening of the vibration in Purva Charan. The mind quiets as mantra resonance permeates the subtle channels (Nadis). The internal heat (Tapas) begins to dissolve ancient karmic latencies."
     },
     3: {
       title: "Mandala 3 · Foundation Completion",
-      badge: "PHASE I · FOUNDATION",
+      badge: "PHASE I · PURVA CHARAN",
       image: "/static/images/stage_headers/mandala_3_header.jpg",
       duration: "48 Days",
       focus: "Unshakable Grounding",
-      desc: "Completion of the threefold foundational cycle. The seeker has anchored the mind in unwavering concentration. Inner stillness is established, rendering the vessel fit for sacred Rudraksha Diksha."
+      desc: "Completion of the threefold foundational cycle of Purva Charan. The seeker has anchored the mind in unwavering concentration. Inner stillness is established, unlocking the Pratham Charana Gateway."
     },
     7: {
       title: "Pratham Charana · Rudraksha Diksha",
@@ -2311,7 +3529,7 @@
     },
     9: {
       title: "Tritiya Charana · Purna Samadhi",
-      badge: "PHASE III · SUPREME UNION",
+      badge: "PHASE IV · SUPREME UNION",
       image: "/static/images/bhairava_eight_hands.jpeg",
       duration: "Spontaneous Sahaja",
       focus: "Sarvam Bhairava Swaroopam",
@@ -2414,11 +3632,17 @@
   }
 
   // ==========================================================================
-  // STAGE MODAL CONTROLS
+  // STAGE MODAL CONTROLS & 48-DAY DISCIPLINE RULES
   // ==========================================================================
   function openStageModal(stageId) {
-    const data = STAGE_DATA[stageId];
-    if (!data) return;
+    const data = STAGE_DATA[stageId] || {
+      title: `Mandala Stage ${stageId}`,
+      badge: "SĀDHANA CHARANA",
+      image: "/static/images/bhairav_with_sadhak.jpg",
+      duration: "48 Days",
+      focus: "Sadhana Tapasya",
+      desc: "Deepen your sacred practice under the lineage guidelines."
+    };
 
     document.getElementById('modal-img').src = data.image;
     document.getElementById('modal-badge').textContent = data.badge;
@@ -2427,11 +3651,14 @@
     document.getElementById('modal-duration').textContent = data.duration;
     document.getElementById('modal-focus').textContent = data.focus;
 
-    // Populate dynamic CTA
+    // Check 48-day discipline status
+    const disc = MANDALA_DISCIPLINE[stageId];
     const ctaWrap = document.getElementById('modal-cta-dynamic');
+
     if (ctaWrap) {
       ctaWrap.innerHTML = '';
       const isAccessible = USER_ACCESS[stageId];
+
       if (isAccessible) {
         const portalUrl = stageId >= 100 ? `/devi-stage/${stageId - 100}` : `/stage/${stageId}`;
         ctaWrap.innerHTML = `
@@ -2440,12 +3667,65 @@
           </a>
         `;
       } else if (IS_AUTHENTICATED) {
-        ctaWrap.innerHTML = `
-          <button type="button" class="btn-gold" onclick="requestStageAccess(${stageId}, this)" style="width: 100%; padding: 0.8rem 1.5rem; font-size: 1.05rem; border-radius: 10px; cursor: pointer;">
-            <i class="fas fa-hand-holding-heart"></i> Request Stage Access from Admin
-          </button>
-          <div style="font-size: 0.8rem; color: var(--gold-3); text-align: center;">Stage is currently locked. Tap above to notify administrator.</div>
-        `;
+        let meterHtml = '';
+        let canRequest = true;
+
+        if (disc) {
+          const daysElapsed = disc.days_elapsed || 0;
+          const daysRemaining = disc.days_remaining != null ? disc.days_remaining : Math.max(0, 48 - daysElapsed);
+          const percent = Math.min(100, Math.round((daysElapsed / 48) * 100));
+
+          meterHtml = `
+            <div class="discipline-meter-box">
+              <div class="meter-head">
+                <span><i class="fas fa-hourglass-half"></i> Sādhana Discipline: Day ${daysElapsed} of 48</span>
+                <span>${daysRemaining > 0 ? daysRemaining + ' Days Remaining' : '48 Days Fulfilled ✓'}</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" style="width: ${percent}%;"></div>
+              </div>
+              <div class="meter-foot">
+                ${daysRemaining > 0 
+                  ? `Devotees can request access to subsequent Mandalas only after 48 days of disciplined practice on the current mandala.`
+                  : `Sacred 48-day discipline fulfilled! You may now request initiation to the next Mandala.`}
+              </div>
+            </div>
+          `;
+
+          if (daysRemaining > 0 && !IS_ADMIN) {
+            canRequest = false;
+          }
+        }
+
+        let adminButtonHtml = '';
+        if (IS_ADMIN) {
+          adminButtonHtml = `
+            <button type="button" class="btn-admin-instant" onclick="adminQuickUnlockStage(${stageId})" style="width: 100%; justify-content: center; padding: 0.75rem;">
+              <i class="fas fa-bolt"></i> Admin Override: Grant Access Anytime
+            </button>
+          `;
+        }
+
+        let requestButtonHtml = '';
+        if (canRequest) {
+          requestButtonHtml = `
+            <button type="button" class="btn-gold" onclick="requestStageAccess(${stageId}, this)" style="width: 100%; padding: 0.8rem 1.5rem; font-size: 1.05rem; border-radius: 10px; cursor: pointer;">
+              <i class="fas fa-hand-holding-heart"></i> Request Stage Access from Admin
+            </button>
+            <div style="font-size: 0.8rem; color: var(--gold-3); text-align: center;">Stage is currently locked. Tap above to notify administrator.</div>
+          `;
+        } else {
+          requestButtonHtml = `
+            <button type="button" class="btn-gold" disabled style="width: 100%; padding: 0.8rem 1.5rem; font-size: 0.95rem; border-radius: 10px; opacity: 0.6; cursor: not-allowed; background: #374151; color: #9ca3af; border: 1px solid #4b5563;">
+              <i class="fas fa-lock"></i> 48-Day Rule: ${disc.days_remaining} Days Remaining
+            </button>
+            <div style="font-size: 0.8rem; color: #f87171; text-align: center;">
+              You must complete 48 continuous days on the active mandala before requesting the next card.
+            </div>
+          `;
+        }
+
+        ctaWrap.innerHTML = meterHtml + requestButtonHtml + adminButtonHtml;
       } else {
         const nextUrl = stageId >= 100 ? `/devi-stage/${stageId - 100}` : `/stage/${stageId}`;
         ctaWrap.innerHTML = `
@@ -2470,12 +3750,346 @@
     document.body.style.overflow = '';
   }
 
+  // ==========================================================================
+  // ADMIN MODAL & CUSTOM MANDALA MANAGEMENT
+  // ==========================================================================
+  const charanaLengths = {
+    'purva': {{ purva_mandalas|length }},
+    'pratham': {{ pratham_mandalas|length }},
+    'rudraksha_8': {{ rudraksha_8_mandalas|length }},
+    'rudraksha_11': {{ rudraksha_11_mandalas|length }},
+    'dutiya': {{ dutiya_mandalas|length }},
+    'rudraksha_14': {{ rudraksha_14_mandalas|length }},
+    'tritiya': {{ tritiya_mandalas|length }}
+  };
+
+  const charanaDisplayMap = {
+    'purva': 'Purva Charan',
+    'pratham': 'Pratham Charana Diksha',
+    'rudraksha_8': '8 Mukhi Rudraksha Diksha',
+    'rudraksha_11': '11 Mukhi Rudraksha Diksha',
+    'dutiya': 'Dutiya Charana',
+    'rudraksha_14': '14 Mukhi Rudraksha Diksha',
+    'tritiya': 'Tritiya Charana'
+  };
+
+  window.handleCharanaSelectChange = function(charanaKey) {
+    const activeKey = charanaKey || 'purva';
+    const charanaNameSpan = document.getElementById('add-modal-charana-name');
+    if (charanaNameSpan) {
+      charanaNameSpan.textContent = charanaDisplayMap[activeKey] || activeKey;
+    }
+    const currentCount = charanaLengths[activeKey] || 3;
+    const nextNum = Math.max(4, currentCount + 1);
+    const numInput = document.getElementById('custom-mandala-num');
+    if (numInput) numInput.value = nextNum;
+    const titleInput = document.getElementById('custom-title');
+    if (titleInput) titleInput.value = `Mandala ${nextNum} · `;
+  };
+
+  window.openAddMandalaModal = function(charana) {
+    const modal = document.getElementById('add-mandala-modal');
+    if (!modal) {
+      console.error('add-mandala-modal not found in DOM');
+      return;
+    }
+    const activeCharana = charana || 'purva';
+    const charanaSelect = document.getElementById('custom-charana');
+    if (charanaSelect) {
+      charanaSelect.value = activeCharana;
+    }
+    handleCharanaSelectChange(activeCharana);
+
+    modal.classList.add('is-active');
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  };
+
+  window.deleteCustomMandala = function(mandalaId) {
+    if (!confirm('Are you sure you want to remove this custom mandala card for this devotee?')) return;
+    const userIdInput = document.getElementById('custom-user-id');
+    const userSelect = document.getElementById('user_id_select');
+    const userId = (userIdInput && parseInt(userIdInput.value, 10)) || (userSelect && parseInt(userSelect.value, 10)) || TARGET_USER_ID;
+    if (!userId) {
+      alert('Error: Devotee ID not found.');
+      return;
+    }
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+    fetch(`/admin/user/${userId}/delete-mandala/${mandalaId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      }
+    })
+    .then(r => r.json())
+    .then(d => {
+      if (d.success) {
+        alert('🔱 Custom mandala removed successfully.');
+        window.location.reload();
+      } else {
+        alert('Notice: ' + (d.message || 'Error removing mandala card.'));
+      }
+    })
+    .catch(err => {
+      alert('Error deleting mandala card.');
+    });
+  };
+
+  window.closeAddMandalaModal = function(e) {
+    if (e && e.target !== e.currentTarget && !e.target.classList.contains('close-x') && !e.target.classList.contains('btn-cancel')) {
+      return;
+    }
+    const modal = document.getElementById('add-mandala-modal');
+    if (modal) {
+      modal.classList.remove('is-active');
+      modal.style.display = 'none';
+      document.body.style.overflow = '';
+    }
+  };
+
+  function submitAddMandala(e) {
+    e.preventDefault();
+    const userIdInput = document.getElementById('custom-user-id');
+    const userSelect = document.getElementById('user_id_select');
+    const userId = (userIdInput && parseInt(userIdInput.value, 10)) || (userSelect && parseInt(userSelect.value, 10)) || TARGET_USER_ID;
+    if (!userId) {
+      alert('Error: Please select a seeker before adding a mandala card.');
+      return;
+    }
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+    const charana = document.getElementById('custom-charana').value;
+    const mandalaNumber = parseInt(document.getElementById('custom-mandala-num').value, 10);
+    const title = document.getElementById('custom-title').value.trim();
+    const essence = document.getElementById('custom-essence').value.trim();
+    const durationDays = parseInt(document.getElementById('custom-duration').value, 10) || 48;
+    const isAccessible = document.getElementById('custom-accessible').checked;
+
+    const btn = document.getElementById('btn-save-mandala');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding Card...';
+
+    fetch(`/admin/user/${userId}/add-mandala`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      },
+      body: JSON.stringify({
+        charana: charana,
+        mandala_number: mandalaNumber,
+        title: title,
+        essence: essence,
+        duration_days: durationDays,
+        is_accessible: isAccessible
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        alert(`🔱 Success! Mandala card "${title}" added to ${charana.toUpperCase()} for devotee.`);
+        window.location.reload();
+      } else {
+        alert('Notice: ' + (data.message || data.error || 'Failed to add custom mandala.'));
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check"></i> Add Mandala Card';
+      }
+    })
+    .catch(err => {
+      alert('Error adding mandala card. Please check network.');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-check"></i> Add Mandala Card';
+    });
+  }
+
+  function adminQuickUnlockCharana(charana) {
+    const userId = TARGET_USER_ID;
+    if (!userId) return;
+
+    if (!confirm(`Are you sure you want to unlock all mandalas in ${charana.toUpperCase()} for this devotee right now?`)) {
+      return;
+    }
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+    // Mark preceding charanas as complete or unlock stages directly
+    fetch(`/admin/user/${userId}/toggle-mandala`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      },
+      body: JSON.stringify({
+        charana: charana,
+        mandala_number: 1,
+        is_accessible: true
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      alert(`🔱 ${charana.toUpperCase()} access granted!`);
+      window.location.reload();
+    })
+    .catch(err => {
+      alert('Error unlocking charana gateway.');
+    });
+  }
+
+  function adminQuickUnlockStage(stageId) {
+    const userId = TARGET_USER_ID;
+    if (!userId) return;
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+    const disc = MANDALA_DISCIPLINE[stageId];
+    const charana = disc ? disc.charana : 'purva';
+    const num = disc ? disc.number : stageId;
+
+    fetch(`/admin/user/${userId}/toggle-mandala`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      },
+      body: JSON.stringify({
+        charana: charana,
+        mandala_number: num,
+        is_accessible: true
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      alert(`🔱 Stage ${stageId} access granted by Administrator.`);
+      closeStageModal();
+      window.location.reload();
+    })
+    .catch(err => {
+      alert('Error granting stage access.');
+    });
+  }
+
   // Handle ESC key for modal
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
       closeStageModal();
+      closeAddMandalaModal();
+      closeCompleteMandalaModal();
+      closeReinitiateMandalaModal();
+      closeCharanaSubmitModal();
     }
   });
+
+  // ==========================================================================
+  // SADHAKA JOURNEY MODALS (COMPLETE, REINITIATE, CHARANA SUBMISSION)
+  // ==========================================================================
+  window.openCompleteMandalaModal = function(charana, mandalaNum) {
+    document.getElementById('comp-charana').value = charana;
+    document.getElementById('comp-mandala-num').value = mandalaNum;
+    document.getElementById('comp-modal-label').textContent = `${charanaDisplayMap[charana] || charana} · Mandala ${mandalaNum}`;
+    document.getElementById('comp-experience').value = '';
+    const m = document.getElementById('complete-mandala-modal');
+    if (m) { m.classList.add('is-active'); m.style.display = 'flex'; }
+  };
+
+  window.closeCompleteMandalaModal = function() {
+    const m = document.getElementById('complete-mandala-modal');
+    if (m) { m.classList.remove('is-active'); m.style.display = 'none'; }
+  };
+
+  window.submitCompleteMandala = function(e) {
+    e.preventDefault();
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const btn = document.getElementById('btn-submit-complete-mandala');
+    if (btn) btn.disabled = true;
+    fetch('/api/sadhana/mandala/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({
+        charana: document.getElementById('comp-charana').value,
+        mandala_number: parseInt(document.getElementById('comp-mandala-num').value, 10),
+        experience_text: document.getElementById('comp-experience').value
+      })
+    }).then(r => r.json()).then(d => {
+      if (d.success) { alert('🔱 ' + d.message); window.location.reload(); }
+      else { alert(d.error || 'Could not complete Mandala.'); if (btn) btn.disabled = false; }
+    }).catch(() => { alert('Network error.'); if (btn) btn.disabled = false; });
+  };
+
+  window.openReinitiateMandalaModal = function(charana, mandalaNum) {
+    document.getElementById('reinit-charana').value = charana;
+    document.getElementById('reinit-mandala-num').value = mandalaNum;
+    document.getElementById('reinit-modal-label').textContent = `${charanaDisplayMap[charana] || charana} · Mandala ${mandalaNum}`;
+    document.getElementById('reinit-reason').value = '';
+    const m = document.getElementById('reinitiate-mandala-modal');
+    if (m) { m.classList.add('is-active'); m.style.display = 'flex'; }
+  };
+
+  window.closeReinitiateMandalaModal = function() {
+    const m = document.getElementById('reinitiate-mandala-modal');
+    if (m) { m.classList.remove('is-active'); m.style.display = 'none'; }
+  };
+
+  window.submitReinitiateMandala = function(e) {
+    e.preventDefault();
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const btn = document.getElementById('btn-submit-reinit-mandala');
+    if (btn) btn.disabled = true;
+    fetch('/api/sadhana/mandala/reinitiate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({
+        charana: document.getElementById('reinit-charana').value,
+        mandala_number: parseInt(document.getElementById('reinit-mandala-num').value, 10),
+        reason: document.getElementById('reinit-reason').value
+      })
+    }).then(r => r.json()).then(d => {
+      if (d.success) { alert('🔱 ' + d.message); window.location.reload(); }
+      else { alert(d.error || 'Could not reinitiate Mandala.'); if (btn) btn.disabled = false; }
+    }).catch(() => { alert('Network error.'); if (btn) btn.disabled = false; });
+  };
+
+  window.openCharanaSubmitModal = function(charana) {
+    document.getElementById('sub-charana-key').value = charana;
+    document.getElementById('charana-sub-label').textContent = charanaDisplayMap[charana] || charana;
+    document.getElementById('sub-journey-summary').value = '';
+    document.getElementById('sub-experiences').value = '';
+    document.getElementById('sub-transformation').value = '';
+    const m = document.getElementById('submit-charana-modal');
+    if (m) { m.classList.add('is-active'); m.style.display = 'flex'; }
+  };
+
+  window.closeCharanaSubmitModal = function() {
+    const m = document.getElementById('submit-charana-modal');
+    if (m) { m.classList.remove('is-active'); m.style.display = 'none'; }
+  };
+
+  window.submitCharanaCompletion = function(e) {
+    e.preventDefault();
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const btn = document.getElementById('btn-submit-charana');
+    if (btn) btn.disabled = true;
+    fetch('/api/sadhana/charana/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({
+        charana: document.getElementById('sub-charana-key').value,
+        journey_summary: document.getElementById('sub-journey-summary').value,
+        experiences: document.getElementById('sub-experiences').value,
+        transformation_notes: document.getElementById('sub-transformation').value
+      })
+    }).then(r => r.json()).then(d => {
+      if (d.success) { alert('🙏 ' + d.message); window.location.reload(); }
+      else { alert(d.error || 'Could not submit Charana.'); if (btn) btn.disabled = false; }
+    }).catch(() => { alert('Network error.'); if (btn) btn.disabled = false; });
+  };
 
   // Check URL parameters on load
   document.addEventListener('DOMContentLoaded', function() {
@@ -2501,3 +4115,4 @@
   });
 </script>
 {% endblock %}
+

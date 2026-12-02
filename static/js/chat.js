@@ -98,6 +98,9 @@ document.addEventListener('DOMContentLoaded', function () {
     async function loadMessages(scrollDown = false) {
         try {
             const response = await fetch('/api/chat/history');
+            if (!response.ok) return;
+            const ct = response.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) return;
             const data = await response.json();
             const messages = Array.isArray(data) ? data : (data.messages || []);
 

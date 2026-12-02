@@ -103,6 +103,26 @@
         </button>
         {% endif %}
 
+        <!-- Unified Notification Bell (Admins & Sadhakas) -->
+        {% if current_user.is_authenticated %}
+        <div class="notif-bell-wrap" id="header-notif-wrap" style="position:relative; display:inline-flex; align-items:center;">
+          <button type="button" id="header-notif-btn" class="audio-toggle-btn" title="Notifications &amp; Alerts" style="position:relative; padding:6px 10px;">
+            <i class="fas fa-bell" style="color:var(--gold-3, #f0d48a);"></i>
+            {% set total_notif_count = (unread_admin_notifications_count or 0) + (pending_charana_submissions_count or 0) + (unread_sadhana_queries_count or 0) if current_user.is_admin() else (unread_user_notifications_count or 0) %}
+            <span id="header-notif-badge" style="position:absolute; top:-4px; right:-4px; background:#eab308; color:#0c0a08; font-size:0.65rem; font-weight:800; padding:1px 5px; border-radius:999px; {% if not total_notif_count %}display:none;{% endif %}">{{ total_notif_count or 0 }}</span>
+          </button>
+          <div id="header-notif-dropdown" style="display:none; position:absolute; top:calc(100% + 10px); right:0; width:330px; max-width:90vw; max-height:420px; overflow-y:auto; background:rgba(16,12,18,0.98); border:1px solid rgba(212,166,74,0.45); border-radius:14px; box-shadow:0 18px 45px rgba(0,0,0,0.85); z-index:9999; padding:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px 10px; border-bottom:1px solid rgba(212,166,74,0.2);">
+              <strong style="color:#f0d48a; font-size:0.9rem;"><i class="fas fa-bell"></i> Alerts &amp; Communications</strong>
+              <button type="button" id="mark-all-notifs-read" style="background:transparent; border:none; color:#d4a64a; font-size:0.75rem; cursor:pointer; text-decoration:underline;">Mark all read</button>
+            </div>
+            <div id="header-notif-list" style="display:flex; flex-direction:column; gap:6px; padding-top:8px;">
+              <div style="font-size:0.8rem; color:#cbbba5; padding:12px; text-align:center;">Loading notifications...</div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
         <!-- User Authentication & Profile Controls -->
         {% if current_user.is_authenticated %}
         <div class="user-menu-wrap">
@@ -115,12 +135,12 @@
             <span class="user-btn-name">{{ current_user.full_name.split()[0] if current_user.full_name else current_user.username }}</span>
             {% if current_user.is_admin() %}
               <span class="admin-badge-mini">ADMIN</span>
-              {% if (pending_users_count and pending_users_count > 0) or (unread_chat_count and unread_chat_count > 0) or (pending_password_resets_count and pending_password_resets_count > 0) %}
-                <span title="{{ pending_users_count or 0 }} pending approvals / {{ pending_password_resets_count or 0 }} reset requests / {{ unread_chat_count or 0 }} unread chats" style="width: 8px; height: 8px; border-radius: 50%; background: #eab308; display: inline-block; box-shadow: 0 0 6px #eab308;"></span>
+              {% if (pending_users_count and pending_users_count > 0) or (unread_chat_count and unread_chat_count > 0) or (pending_password_resets_count and pending_password_resets_count > 0) or (pending_charana_submissions_count and pending_charana_submissions_count > 0) or (unread_sadhana_queries_count and unread_sadhana_queries_count > 0) %}
+                <span title="{{ pending_users_count or 0 }} pending approvals / {{ pending_charana_submissions_count or 0 }} charana submissions / {{ unread_sadhana_queries_count or 0 }} queries" style="width: 8px; height: 8px; border-radius: 50%; background: #eab308; display: inline-block; box-shadow: 0 0 6px #eab308;"></span>
               {% endif %}
             {% else %}
-              {% if unread_user_chat_count and unread_user_chat_count > 0 %}
-                <span title="{{ unread_user_chat_count }} new guidance messages" style="width: 8px; height: 8px; border-radius: 50%; background: #eab308; display: inline-block; box-shadow: 0 0 6px #eab308;"></span>
+              {% if (unread_user_chat_count and unread_user_chat_count > 0) or (unread_user_notifications_count and unread_user_notifications_count > 0) %}
+                <span title="New guidance or Guruji decision available" style="width: 8px; height: 8px; border-radius: 50%; background: #eab308; display: inline-block; box-shadow: 0 0 6px #eab308;"></span>
               {% endif %}
             {% endif %}
             <i class="fas fa-chevron-down" style="font-size: 0.65rem; opacity: 0.7;"></i>
@@ -147,15 +167,10 @@
             <div style="padding: 0.4rem 1.25rem 0.2rem; font-size: 0.7rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Admin Desk</div>
             <a href="/auth/admin/users" style="display: flex; justify-content: space-between; align-items: center;">
               <span><i class="fas fa-users-gear"></i> User Management</span>
-              {% if (pending_users_count and pending_users_count > 0) or (pending_password_resets_count and pending_password_resets_count > 0) %}
+              {% set admin_um_alerts = (pending_users_count or 0) + (pending_password_resets_count or 0) + (pending_charana_submissions_count or 0) + (unread_sadhana_queries_count or 0) + (pending_stage_requests or 0) %}
+              {% if admin_um_alerts > 0 %}
                 <span style="background: #eab308; color: #0c0a08; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; box-shadow: 0 0 8px rgba(234, 179, 8, 0.6);">
-                  {% if pending_password_resets_count and pending_password_resets_count > 0 and pending_users_count and pending_users_count > 0 %}
-                    {{ pending_users_count + pending_password_resets_count }} alerts
-                  {% elif pending_password_resets_count and pending_password_resets_count > 0 %}
-                    {{ pending_password_resets_count }} reset req
-                  {% else %}
-                    {{ pending_users_count }} pending
-                  {% endif %}
+                  {{ admin_um_alerts }} alerts
                 </span>
               {% endif %}
             </a>
@@ -356,6 +371,88 @@
 
   <!-- Master Script -->
   <script src="/static/js/superapp.js?v=4"></script>
+  {% if current_user.is_authenticated %}
+  <script>
+  (function() {
+    const bellBtn = document.getElementById('header-notif-btn');
+    const dropdown = document.getElementById('header-notif-dropdown');
+    const listEl = document.getElementById('header-notif-list');
+    const badgeEl = document.getElementById('header-notif-badge');
+    const markAllBtn = document.getElementById('mark-all-notifs-read');
+    if (!bellBtn || !dropdown) return;
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function fetchNotifications() {
+      try {
+        const res = await fetch('/api/notifications');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.success) return;
+        if (badgeEl) {
+          if (data.unread_count > 0) {
+            badgeEl.textContent = data.unread_count;
+            badgeEl.style.display = 'inline-block';
+          } else {
+            badgeEl.style.display = 'none';
+          }
+        }
+        if (listEl) {
+          const items = data.notifications || [];
+          if (items.length === 0) {
+            listEl.innerHTML = '<div style="font-size:0.8rem; color:#cbbba5; padding:14px; text-align:center;">No alerts or communications yet.</div>';
+          } else {
+            listEl.innerHTML = items.map(n => `
+              <a href="${esc(n.link_url || '/sadhana-paddhati')}" onclick="markNotifRead(${n.id})" style="display:block; text-decoration:none; padding:9px 10px; border-radius:9px; background:${n.is_read ? 'rgba(255,255,255,0.03)' : 'rgba(212,166,74,0.12)'}; border:1px solid ${n.is_read ? 'rgba(212,166,74,0.12)' : 'rgba(212,166,74,0.4)'};">
+                <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
+                  <strong style="color:#f0d48a; font-size:0.8rem;">${esc(n.title)}</strong>
+                  ${n.is_read ? '' : '<span style="width:7px; height:7px; border-radius:50%; background:#eab308; flex-shrink:0;"></span>'}
+                </div>
+                <div style="font-size:0.75rem; color:#e9dfc8; margin-top:3px; line-height:1.35;">${esc((n.body || '').slice(0, 120))}${(n.body || '').length > 120 ? '...' : ''}</div>
+                <div style="font-size:0.68rem; color:#a89a84; margin-top:4px;">${esc(n.created_at || '')}</div>
+              </a>
+            `).join('');
+          }
+        }
+      } catch (e) {}
+    }
+
+    window.markNotifRead = function(id) {
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      fetch('/api/notifications/mark-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify(id ? { id: id } : {})
+      }).then(() => fetchNotifications()).catch(() => {});
+    };
+
+    bellBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const open = dropdown.style.display === 'block';
+      dropdown.style.display = open ? 'none' : 'block';
+      if (!open) fetchNotifications();
+    });
+
+    if (markAllBtn) {
+      markAllBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        window.markNotifRead(null);
+      });
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('#header-notif-wrap')) {
+        dropdown.style.display = 'none';
+      }
+    });
+
+    fetchNotifications();
+    setInterval(fetchNotifications, 15000);
+  })();
+  </script>
+  {% endif %}
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>
