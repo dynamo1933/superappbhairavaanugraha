@@ -242,6 +242,7 @@ class User(UserMixin, db.Model):
         field_name = completion_dates.get(stage_number)
         if field_name:
             setattr(self, field_name, datetime.utcnow())
+        self.clear_journey_cache()
 
     def start_stage(self, stage_number):
         """Mark a stage as started and set start date"""
@@ -262,6 +263,7 @@ class User(UserMixin, db.Model):
         field_name = start_dates.get(stage_number)
         if field_name:
             setattr(self, field_name, datetime.utcnow())
+        self.clear_journey_cache()
 
     def get_stage_info(self, stage_number):
         """Get comprehensive info about a stage"""
@@ -315,6 +317,94 @@ class User(UserMixin, db.Model):
     # =========================================================================
     # CHARANA & DYNAMIC MANDALA PROGRESSION SYSTEM (48-Day Discipline Rule)
     # =========================================================================
+    def clear_journey_cache(self):
+        """Clear any preloaded per-request journey cache on this User instance."""
+        if hasattr(self, '_preloaded_journey'):
+            self._preloaded_journey = None
+
+    def preload_journey_data(self):
+        """Load all Charana journey tables for this user in 4 queries instead of 40+."""
+        if not self.id:
+            self._preloaded_journey = {
+                'custom_by_charana': {},
+                'attempts': [],
+                'attempts_by_charana_num': {},
+                'vows': [],
+                'vows_by_charana_num': {},
+                'submissions': [],
+                'latest_sub_by_charana': {},
+                'approved_charanas': set(),
+            }
+            return self._preloaded_journey
+
+        custom_by_charana = {}
+        try:
+            customs = UserCustomMandala.query.filter_by(user_id=self.id).order_by(
+                UserCustomMandala.mandala_number.asc()
+            ).all()
+            for c in customs:
+                c_key = (c.charana or 'purva').lower().strip()
+                custom_by_charana.setdefault(c_key, []).append(c)
+        except Exception:
+            custom_by_charana = {}
+
+        attempts = []
+        attempts_by_charana_num = {}
+        try:
+            attempts = MandalaAttempt.query.filter_by(user_id=self.id).order_by(
+                MandalaAttempt.attempt_number.asc(), MandalaAttempt.id.asc()
+            ).all()
+            for att in attempts:
+                c_key = (att.charana or 'purva').lower().strip()
+                attempts_by_charana_num.setdefault((c_key, att.mandala_number), []).append(att)
+        except Exception:
+            attempts = []
+            attempts_by_charana_num = {}
+
+        vows = []
+        vows_by_charana_num = {}
+        try:
+            vows = MandalaSadhanaRegistration.query.filter_by(user_id=self.id).order_by(
+                MandalaSadhanaRegistration.id.desc()
+            ).all()
+            for v in vows:
+                c_key = (v.charana or 'purva').lower().strip()
+                if v.mandala_number is not None and (c_key, v.mandala_number) not in vows_by_charana_num:
+                    vows_by_charana_num[(c_key, v.mandala_number)] = v
+        except Exception:
+            vows = []
+            vows_by_charana_num = {}
+
+        submissions = []
+        latest_sub_by_charana = {}
+        approved_charanas = set()
+        try:
+            submissions = CharanaSubmission.query.filter_by(user_id=self.id).order_by(
+                CharanaSubmission.id.desc()
+            ).all()
+            for s in submissions:
+                c_key = (s.charana or 'purva').lower().strip()
+                if c_key not in latest_sub_by_charana:
+                    latest_sub_by_charana[c_key] = s
+                if s.status == 'approved':
+                    approved_charanas.add(c_key)
+        except Exception:
+            submissions = []
+            latest_sub_by_charana = {}
+            approved_charanas = set()
+
+        self._preloaded_journey = {
+            'custom_by_charana': custom_by_charana,
+            'attempts': attempts,
+            'attempts_by_charana_num': attempts_by_charana_num,
+            'vows': vows,
+            'vows_by_charana_num': vows_by_charana_num,
+            'submissions': submissions,
+            'latest_sub_by_charana': latest_sub_by_charana,
+            'approved_charanas': approved_charanas,
+        }
+        return self._preloaded_journey
+
     def get_charana_mandalas(self, charana):
         """
         Returns all mandalas for a given charana ('purva', 'pratham', 'dutiya', 'tritiya').
@@ -595,36 +685,41 @@ class User(UserMixin, db.Model):
         }
 
         mandalas = [dict(m) for m in base_configs.get(charana, base_configs['purva'])]
+        cache = getattr(self, '_preloaded_journey', None)
 
         # Load extra custom mandalas added by Admin for this user and charana
-        try:
-            custom_items = UserCustomMandala.query.filter_by(user_id=self.id, charana=charana).order_by(UserCustomMandala.mandala_number.asc()).all()
-            existing_numbers = {m['mandala_number'] for m in mandalas}
-            for c in custom_items:
-                c_dict = {
-                    'custom_id': c.id,
-                    'mandala_number': c.mandala_number,
-                    'stage_id': c.id + 1000,  # distinct identifier for custom stages
-                    'title': c.title,
-                    'duration_days': c.duration_days or 48,
-                    'essence': c.essence or 'Special Anusthana & Spiritual Deepening',
-                    'image': c.image_url or '/static/images/logo.jpeg',
-                    'is_accessible': self.is_admin() or bool(c.is_accessible),
-                    'is_completed': bool(c.is_completed),
-                    'started_at': c.started_at,
-                    'completed_at': c.completed_at,
-                    'is_custom': True
-                }
-                if c.mandala_number in existing_numbers:
-                    # Update base with custom attributes if overridden
-                    for idx, m in enumerate(mandalas):
-                        if m['mandala_number'] == c.mandala_number:
-                            mandalas[idx].update(c_dict)
-                            break
+        if self.id:
+            try:
+                if cache is not None:
+                    custom_items = cache['custom_by_charana'].get(charana, [])
                 else:
-                    mandalas.append(c_dict)
-        except Exception:
-            pass
+                    custom_items = UserCustomMandala.query.filter_by(user_id=self.id, charana=charana).order_by(UserCustomMandala.mandala_number.asc()).all()
+                existing_numbers = {m['mandala_number'] for m in mandalas}
+                for c in custom_items:
+                    c_dict = {
+                        'custom_id': c.id,
+                        'mandala_number': c.mandala_number,
+                        'stage_id': c.id + 1000,  # distinct identifier for custom stages
+                        'title': c.title,
+                        'duration_days': c.duration_days or 48,
+                        'essence': c.essence or 'Special Anusthana & Spiritual Deepening',
+                        'image': c.image_url or '/static/images/logo.jpeg',
+                        'is_accessible': self.is_admin() or bool(c.is_accessible),
+                        'is_completed': bool(c.is_completed),
+                        'started_at': c.started_at,
+                        'completed_at': c.completed_at,
+                        'is_custom': True
+                    }
+                    if c.mandala_number in existing_numbers:
+                        # Update base with custom attributes if overridden
+                        for idx, m in enumerate(mandalas):
+                            if m['mandala_number'] == c.mandala_number:
+                                mandalas[idx].update(c_dict)
+                                break
+                    else:
+                        mandalas.append(c_dict)
+            except Exception:
+                pass
 
         # Sort cleanly by mandala_number
         mandalas.sort(key=lambda x: x['mandala_number'])
@@ -633,24 +728,34 @@ class User(UserMixin, db.Model):
         attempts_by_num = {}
         vows_by_num = {}
         if self.id:
-            try:
-                attempts = MandalaAttempt.query.filter_by(
-                    user_id=self.id, charana=charana
-                ).order_by(MandalaAttempt.attempt_number.asc(), MandalaAttempt.id.asc()).all()
-                for att in attempts:
-                    attempts_by_num.setdefault(att.mandala_number, []).append(att)
-            except Exception:
-                attempts_by_num = {}
+            if cache is not None:
+                for m in mandalas:
+                    m_num = m['mandala_number']
+                    att_list = cache['attempts_by_charana_num'].get((charana, m_num))
+                    if att_list:
+                        attempts_by_num[m_num] = att_list
+                    vow_item = cache['vows_by_charana_num'].get((charana, m_num))
+                    if vow_item is not None:
+                        vows_by_num[m_num] = vow_item
+            else:
+                try:
+                    attempts = MandalaAttempt.query.filter_by(
+                        user_id=self.id, charana=charana
+                    ).order_by(MandalaAttempt.attempt_number.asc(), MandalaAttempt.id.asc()).all()
+                    for att in attempts:
+                        attempts_by_num.setdefault(att.mandala_number, []).append(att)
+                except Exception:
+                    attempts_by_num = {}
 
-            try:
-                vows = MandalaSadhanaRegistration.query.filter_by(
-                    user_id=self.id, charana=charana
-                ).order_by(MandalaSadhanaRegistration.id.desc()).all()
-                for v in vows:
-                    if v.mandala_number is not None and v.mandala_number not in vows_by_num:
-                        vows_by_num[v.mandala_number] = v
-            except Exception:
-                vows_by_num = {}
+                try:
+                    vows = MandalaSadhanaRegistration.query.filter_by(
+                        user_id=self.id, charana=charana
+                    ).order_by(MandalaSadhanaRegistration.id.desc()).all()
+                    for v in vows:
+                        if v.mandala_number is not None and v.mandala_number not in vows_by_num:
+                            vows_by_num[v.mandala_number] = v
+                except Exception:
+                    vows_by_num = {}
 
         # Calculate 48-day duration, attempt state, vows & countdowns for each mandala
         for m in mandalas:
@@ -733,6 +838,9 @@ class User(UserMixin, db.Model):
         if not self.id:
             return None
         charana = (charana or 'purva').lower().strip()
+        cache = getattr(self, '_preloaded_journey', None)
+        if cache is not None:
+            return cache['latest_sub_by_charana'].get(charana)
         try:
             return CharanaSubmission.query.filter_by(
                 user_id=self.id, charana=charana
@@ -745,6 +853,9 @@ class User(UserMixin, db.Model):
         if not self.id:
             return False
         charana = (charana or 'purva').lower().strip()
+        cache = getattr(self, '_preloaded_journey', None)
+        if cache is not None:
+            return charana in cache['approved_charanas']
         try:
             sub = CharanaSubmission.query.filter_by(
                 user_id=self.id, charana=charana, status='approved'

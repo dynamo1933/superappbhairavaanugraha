@@ -21,6 +21,7 @@ from flask import (
     Flask, render_template, jsonify, request, send_from_directory,
     abort, Response, redirect, url_for, flash, send_file, session
 )
+from sqlalchemy import text as sa_text
 from flask_login import (
     LoginManager, current_user, login_required, login_user, logout_user
 )
@@ -343,6 +344,7 @@ def ensure_db_initialized():
 if not IS_VERCEL:
     try:
         initialize_database()
+        _db_initialized = True
     except Exception as e:
         print(f"[-] Initial database setup notice: {e}", file=sys.stderr)
 
@@ -393,18 +395,42 @@ def inject_admin_notifications():
     if current_user.is_authenticated:
         try:
             if current_user.is_admin():
-                unread_chat = ChatMessage.query.filter_by(is_admin_message=False, is_read=False).count()
-                pending_users = User.query.filter_by(is_approved=False, is_active=True, role='user').count()
-                pending_requests = StageAccessRequest.query.filter_by(status='pending').count()
-                pending_password_resets = PasswordResetRequest.query.filter_by(status='pending').count()
-                pending_charana_submissions = CharanaSubmission.query.filter_by(status='pending').count()
-                unread_sadhana_queries = SadhanaQuery.query.filter_by(is_read_by_admin=False).count()
-                unread_admin_notifications = AppNotification.query.filter_by(recipient_role='admin', is_read=False).count()
+                row = db.session.execute(sa_text(
+                    """
+                    SELECT
+                        (SELECT COUNT(*) FROM chat_message WHERE is_from_admin = 0 AND is_read = 0),
+                        (SELECT COUNT(*) FROM "user" WHERE is_approved = 0 AND is_active = 1 AND role = 'user'),
+                        (SELECT COUNT(*) FROM stage_access_request WHERE status = 'pending'),
+                        (SELECT COUNT(*) FROM password_reset_request WHERE status = 'pending'),
+                        (SELECT COUNT(*) FROM charana_submission WHERE status = 'pending'),
+                        (SELECT COUNT(*) FROM sadhana_query WHERE is_read_by_admin = 0),
+                        (SELECT COUNT(*) FROM app_notification WHERE recipient_role = 'admin' AND is_read = 0)
+                    """
+                )).fetchone()
+                if row:
+                    (
+                        unread_chat,
+                        pending_users,
+                        pending_requests,
+                        pending_password_resets,
+                        pending_charana_submissions,
+                        unread_sadhana_queries,
+                        unread_admin_notifications,
+                    ) = [int(v or 0) for v in row]
             else:
-                unread_user_chat = ChatMessage.query.filter_by(recipient_id=current_user.id, is_admin_message=True, is_read=False).count()
-                unread_user_notifications = AppNotification.query.filter_by(
-                    recipient_role='user', recipient_id=current_user.id, is_read=False
-                ).count()
+                row = db.session.execute(
+                    sa_text(
+                        """
+                        SELECT
+                            (SELECT COUNT(*) FROM chat_message WHERE recipient_id = :uid AND is_from_admin = 1 AND is_read = 0),
+                            (SELECT COUNT(*) FROM app_notification WHERE recipient_role = 'user' AND recipient_id = :uid AND is_read = 0)
+                        """
+                    ),
+                    {'uid': current_user.id}
+                ).fetchone()
+                if row:
+                    unread_user_chat = int(row[0] or 0)
+                    unread_user_notifications = int(row[1] or 0)
         except Exception:
             pass
     return dict(
@@ -795,15 +821,18 @@ def sadhana_paddhati_page():
         guruji_decisions = []
         sadhana_queries = []
 
-        # Get Charana mandalas & completion states for all 7 stages
+        # Get Charana mandalas & completion states for all 7 stages (preloaded in 4 queries total)
         if u_for_data and u_for_data.is_authenticated:
-            purva_mandalas = u_for_data.get_charana_mandalas('purva')
-            pratham_mandalas = u_for_data.get_charana_mandalas('pratham')
-            rudraksha_8_mandalas = u_for_data.get_charana_mandalas('rudraksha_8')
-            rudraksha_11_mandalas = u_for_data.get_charana_mandalas('rudraksha_11')
-            dutiya_mandalas = u_for_data.get_charana_mandalas('dutiya')
-            rudraksha_14_mandalas = u_for_data.get_charana_mandalas('rudraksha_14')
-            tritiya_mandalas = u_for_data.get_charana_mandalas('tritiya')
+            preloaded = u_for_data.preload_journey_data()
+            mandalas_map = {c_key: u_for_data.get_charana_mandalas(c_key) for c_key in CHARANA_ORDER}
+
+            purva_mandalas = mandalas_map['purva']
+            pratham_mandalas = mandalas_map['pratham']
+            rudraksha_8_mandalas = mandalas_map['rudraksha_8']
+            rudraksha_11_mandalas = mandalas_map['rudraksha_11']
+            dutiya_mandalas = mandalas_map['dutiya']
+            rudraksha_14_mandalas = mandalas_map['rudraksha_14']
+            tritiya_mandalas = mandalas_map['tritiya']
 
             purva_completed = u_for_data.is_charana_completed('purva')
             pratham_unlocked = is_admin or u_for_data.is_charana_unlocked('pratham')
@@ -819,9 +848,20 @@ def sadhana_paddhati_page():
             tritiya_unlocked = is_admin or u_for_data.is_charana_unlocked('tritiya')
             tritiya_completed = u_for_data.is_charana_completed('tritiya')
 
+            unlocked_map = {
+                'purva': True,
+                'pratham': pratham_unlocked,
+                'rudraksha_8': rudraksha_8_unlocked,
+                'rudraksha_11': rudraksha_11_unlocked,
+                'dutiya': dutiya_unlocked,
+                'rudraksha_14': rudraksha_14_unlocked,
+                'tritiya': tritiya_unlocked,
+            }
+
             for c_key in CHARANA_ORDER:
-                c_unlocked = (c_key == 'purva') or is_admin or u_for_data.is_charana_unlocked(c_key)
-                c_mandalas_done = u_for_data.are_mandalas_completed(c_key)
+                m_list = mandalas_map[c_key]
+                c_unlocked = unlocked_map[c_key]
+                c_mandalas_done = (len(m_list) >= 3) and all(m.get('is_completed') for m in m_list)
                 c_approved = u_for_data.is_charana_approved(c_key)
                 c_sub = u_for_data.get_charana_submission(c_key)
                 can_submit = (
@@ -842,25 +882,28 @@ def sadhana_paddhati_page():
                 }
 
             try:
+                all_attempts = preloaded['attempts']
                 incomplete_mandala_logs = [
-                    a.to_dict() for a in MandalaAttempt.query.filter_by(
-                        user_id=u_for_data.id, status='incomplete'
-                    ).order_by(MandalaAttempt.ended_at.desc(), MandalaAttempt.id.desc()).all()
+                    a.to_dict() for a in sorted(
+                        [x for x in all_attempts if x.status == 'incomplete'],
+                        key=lambda a: (a.ended_at or datetime.min, a.id or 0),
+                        reverse=True,
+                    )
                 ]
                 completed_mandala_logs = [
-                    a.to_dict() for a in MandalaAttempt.query.filter_by(
-                        user_id=u_for_data.id, status='completed'
-                    ).order_by(MandalaAttempt.ended_at.desc(), MandalaAttempt.id.desc()).all()
+                    a.to_dict() for a in sorted(
+                        [x for x in all_attempts if x.status == 'completed'],
+                        key=lambda a: (a.ended_at or datetime.min, a.id or 0),
+                        reverse=True,
+                    )
                 ]
-                user_vows = [
-                    v.to_dict() for v in MandalaSadhanaRegistration.query.filter_by(
-                        user_id=u_for_data.id
-                    ).order_by(MandalaSadhanaRegistration.id.desc()).all()
-                ]
+                user_vows = [v.to_dict() for v in preloaded['vows']]
                 guruji_decisions = [
-                    s.to_dict() for s in CharanaSubmission.query.filter_by(
-                        user_id=u_for_data.id
-                    ).order_by(CharanaSubmission.submitted_at.desc()).all()
+                    s.to_dict() for s in sorted(
+                        preloaded['submissions'],
+                        key=lambda s: (s.submitted_at or datetime.min, s.id or 0),
+                        reverse=True,
+                    )
                 ]
                 sadhana_queries = [
                     q.to_dict() for q in SadhanaQuery.query.filter_by(
@@ -2027,13 +2070,27 @@ def get_chat_unread_count():
         if not current_user.is_authenticated:
             return jsonify({'success': True, 'unread_count': 0})
         if current_user.is_admin():
-            count = ChatMessage.query.filter_by(is_from_admin=False, is_read=False).count()
-            count += SadhanaQuery.query.filter_by(is_read_by_admin=False).count()
+            row = db.session.execute(sa_text(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM chat_message WHERE is_from_admin = 0 AND is_read = 0)
+                  + (SELECT COUNT(*) FROM sadhana_query WHERE is_read_by_admin = 0)
+                """
+            )).fetchone()
         else:
-            count = ChatMessage.query.filter_by(recipient_id=current_user.id, is_from_admin=True, is_read=False).count()
-            count += SadhanaQuery.query.filter_by(user_id=current_user.id, is_read_by_user=False).count()
+            row = db.session.execute(
+                sa_text(
+                    """
+                    SELECT
+                        (SELECT COUNT(*) FROM chat_message WHERE recipient_id = :uid AND is_from_admin = 1 AND is_read = 0)
+                      + (SELECT COUNT(*) FROM sadhana_query WHERE user_id = :uid AND is_read_by_user = 0)
+                    """
+                ),
+                {'uid': current_user.id}
+            ).fetchone()
+        count = int(row[0] or 0) if row else 0
         return jsonify({'success': True, 'unread_count': count})
-    except Exception as e:
+    except Exception:
         return jsonify({'success': True, 'unread_count': 0})
 
 @app.route('/chat')

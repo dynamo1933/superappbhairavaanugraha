@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, send_file, send_from_directory, abort, session
 from flask_login import login_user, logout_user, login_required, current_user
+from sqlalchemy.orm import joinedload
 from urllib.parse import urlparse
 from models import (
     db, User, StageAccessRequest, MandalaSadhanaRegistration, OfflineDonation,
@@ -301,17 +302,26 @@ def admin_users():
     
     users = query.order_by(User.created_at.desc()).all()
     
-    # Get all pending stage access requests
-    pending_requests = StageAccessRequest.query.filter_by(status='pending').order_by(StageAccessRequest.requested_at.desc()).all()
+    # Get all pending stage access requests (eager-load user to avoid N+1)
+    pending_requests = StageAccessRequest.query.options(
+        joinedload(StageAccessRequest.user)
+    ).filter_by(status='pending').order_by(StageAccessRequest.requested_at.desc()).all()
     # Get all pending password reset requests
-    pending_password_resets = PasswordResetRequest.query.filter_by(status='pending').order_by(PasswordResetRequest.requested_at.desc()).all()
+    pending_password_resets = PasswordResetRequest.query.options(
+        joinedload(PasswordResetRequest.user)
+    ).filter_by(status='pending').order_by(PasswordResetRequest.requested_at.desc()).all()
+    pending_reset_user_ids = {r.user_id for r in pending_password_resets if r.user_id}
     # Get pending Charana completion submissions and open Sadhana queries
     try:
-        pending_charana_submissions = CharanaSubmission.query.filter_by(status='pending').order_by(CharanaSubmission.submitted_at.desc()).all()
+        pending_charana_submissions = CharanaSubmission.query.options(
+            joinedload(CharanaSubmission.user)
+        ).filter_by(status='pending').order_by(CharanaSubmission.submitted_at.desc()).all()
     except Exception:
         pending_charana_submissions = []
     try:
-        open_sadhana_queries = SadhanaQuery.query.filter_by(status='open').order_by(SadhanaQuery.created_at.desc()).all()
+        open_sadhana_queries = SadhanaQuery.query.options(
+            joinedload(SadhanaQuery.user)
+        ).filter_by(status='open').order_by(SadhanaQuery.created_at.desc()).all()
     except Exception:
         open_sadhana_queries = []
     
@@ -321,6 +331,7 @@ def admin_users():
                          users=users,
                          pending_requests=pending_requests,
                          pending_password_resets=pending_password_resets,
+                         pending_reset_user_ids=pending_reset_user_ids,
                          pending_charana_submissions=pending_charana_submissions,
                          open_sadhana_queries=open_sadhana_queries,
                          search_form=search_form,
@@ -403,6 +414,7 @@ def admin_user_detail(user_id):
         print(f"[*] Note: Could not fetch pending requests for user {user_id}: {e}", file=sys.stderr)
         pending_requests = []
 
+    preloaded = user.preload_journey_data()
     charana_order = ['purva', 'pratham', 'rudraksha_8', 'rudraksha_11', 'dutiya', 'rudraksha_14', 'tritiya']
     charana_progress = []
     for c_key in charana_order:
@@ -411,24 +423,23 @@ def admin_user_detail(user_id):
             'key': c_key,
             'label': c_key.replace('_', ' ').title(),
             'unlocked': user.is_charana_unlocked(c_key),
-            'mandalas_done': user.are_mandalas_completed(c_key),
+            'mandalas_done': (len(mandalas) >= 3) and all(m.get('is_completed') for m in mandalas),
             'approved': user.is_charana_approved(c_key),
             'mandalas': mandalas,
             'submission': user.get_charana_submission(c_key)
         })
 
-    try:
-        user_vows = MandalaSadhanaRegistration.query.filter_by(user_id=user.id).order_by(MandalaSadhanaRegistration.id.desc()).all()
-    except Exception:
-        user_vows = []
-    try:
-        user_attempts = MandalaAttempt.query.filter_by(user_id=user.id).order_by(MandalaAttempt.started_at.desc(), MandalaAttempt.id.desc()).all()
-    except Exception:
-        user_attempts = []
-    try:
-        user_charana_submissions = CharanaSubmission.query.filter_by(user_id=user.id).order_by(CharanaSubmission.submitted_at.desc()).all()
-    except Exception:
-        user_charana_submissions = []
+    user_vows = preloaded['vows']
+    user_attempts = sorted(
+        preloaded['attempts'],
+        key=lambda a: (a.started_at or datetime.min, a.id or 0),
+        reverse=True,
+    )
+    user_charana_submissions = sorted(
+        preloaded['submissions'],
+        key=lambda s: (s.submitted_at or datetime.min, s.id or 0),
+        reverse=True,
+    )
     try:
         user_journals = SadhanaJournal.query.filter_by(user_id=user.id).order_by(SadhanaJournal.entry_date.desc(), SadhanaJournal.id.desc()).all()
     except Exception:
@@ -650,33 +661,34 @@ def profile():
         form.purpose.data = current_user.purpose
         form.phone.data = current_user.phone
 
+    preloaded = current_user.preload_journey_data()
     charana_order = ['purva', 'pratham', 'rudraksha_8', 'rudraksha_11', 'dutiya', 'rudraksha_14', 'tritiya']
     charana_summary = []
     for c_key in charana_order:
+        mandalas = current_user.get_charana_mandalas(c_key)
         charana_summary.append({
             'key': c_key,
             'label': c_key.replace('_', ' ').title(),
             'unlocked': current_user.is_charana_unlocked(c_key),
-            'mandalas_done': current_user.are_mandalas_completed(c_key),
+            'mandalas_done': (len(mandalas) >= 3) and all(m.get('is_completed') for m in mandalas),
             'approved': current_user.is_charana_approved(c_key),
-            'mandalas': current_user.get_charana_mandalas(c_key),
+            'mandalas': mandalas,
             'submission': current_user.get_charana_submission(c_key)
         })
 
-    try:
-        user_vows = MandalaSadhanaRegistration.query.filter_by(user_id=current_user.id).order_by(MandalaSadhanaRegistration.id.desc()).all()
-    except Exception:
-        user_vows = []
-    try:
-        user_attempts = MandalaAttempt.query.filter_by(user_id=current_user.id).order_by(MandalaAttempt.started_at.desc(), MandalaAttempt.id.desc()).all()
-    except Exception:
-        user_attempts = []
+    user_vows = preloaded['vows']
+    user_attempts = sorted(
+        preloaded['attempts'],
+        key=lambda a: (a.started_at or datetime.min, a.id or 0),
+        reverse=True,
+    )
     completed_attempts = [a for a in user_attempts if a.status == 'completed']
     incomplete_attempts = [a for a in user_attempts if a.status == 'incomplete']
-    try:
-        charana_submissions = CharanaSubmission.query.filter_by(user_id=current_user.id).order_by(CharanaSubmission.submitted_at.desc()).all()
-    except Exception:
-        charana_submissions = []
+    charana_submissions = sorted(
+        preloaded['submissions'],
+        key=lambda s: (s.submitted_at or datetime.min, s.id or 0),
+        reverse=True,
+    )
     try:
         user_journals = SadhanaJournal.query.filter_by(user_id=current_user.id).order_by(SadhanaJournal.entry_date.desc(), SadhanaJournal.id.desc()).all()
     except Exception:

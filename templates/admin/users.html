@@ -1646,7 +1646,7 @@
                                     {% else %}
                                         <span class="sacred-badge badge-pending"><i class="fas fa-hourglass-half"></i> Pending Vetting</span>
                                     {% endif %}
-                                    {% if user.password_reset_requests and (user.password_reset_requests|selectattr('status', 'equalto', 'pending')|list|length > 0) %}
+                                    {% if pending_reset_user_ids is defined and user.id in pending_reset_user_ids %}
                                         <span class="sacred-badge badge-warning" style="background: rgba(234, 179, 8, 0.2); border: 1px solid #eab308; color: #fef08a;"><i class="fas fa-key"></i> Reset Requested</span>
                                     {% endif %}
                                     <span class="sacred-badge badge-role">{{ user.role|title }}</span>
