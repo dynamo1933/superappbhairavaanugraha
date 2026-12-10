@@ -5,7 +5,9 @@ from urllib.parse import urlparse
 from models import (
     db, User, StageAccessRequest, MandalaSadhanaRegistration, OfflineDonation,
     ChatMessage, PasswordResetRequest, UserCustomMandala,
-    MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification
+    MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification,
+    STAGE_ID_TO_CHARANA_MANDALA, CHARANA_LABELS,
+    grant_mandala_access_and_start, unlock_next_mandala_sequentially,
 )
 from forms import (
     LoginForm, RegistrationForm, AdminApprovalForm, UserSearchForm,
@@ -342,17 +344,24 @@ def admin_users():
 def approve_user():
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Access denied'}), 403
-    
+
     form = AdminApprovalForm()
-    if form.validate_on_submit():
-        user_id = form.user_id.data
-        action = form.action.data
+    if not form.validate_on_submit():
+        return jsonify({'success': False, 'message': 'Invalid form data'}), 400
+
+    try:
+        try:
+            user_id = int(form.user_id.data)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'message': 'Invalid user ID'}), 400
+
+        action = (form.action.data or '').strip().lower()
         notes = (form.notes.data or '').strip()
-        
+
         user = User.query.get(user_id)
         if not user:
             return jsonify({'success': False, 'message': 'User not found'}), 404
-        
+
         if notes:
             user.approval_notes = notes
 
@@ -384,12 +393,15 @@ def approve_user():
         elif action == 'suspend':
             user.is_active = False
             message = f'User {user.username} has been suspended.'
-        
+        else:
+            return jsonify({'success': False, 'message': 'Invalid action requested'}), 400
+
         db.session.commit()
-        
         return jsonify({'success': True, 'message': message})
-    
-    return jsonify({'success': False, 'message': 'Invalid form data'}), 400
+    except Exception as e:
+        db.session.rollback()
+        print(f"[-] approve_user error: {e}", file=sys.stderr)
+        return jsonify({'success': False, 'message': f'Unable to update user status: {e}'}), 500
 
 @auth.route('/admin/user/<int:user_id>')
 @auth.route('/admin/users/<int:user_id>')
@@ -538,26 +550,24 @@ def complete_user_stage(user_id):
         flash('Stage is already completed', 'warning')
         return redirect(url_for('auth.admin_user_detail', user_id=user_id))
 
-    # Complete the stage
+    # Complete the stage & sequentially unlock ONLY the next Mandala in the same Charana
+    now = datetime.utcnow()
     user.complete_stage(stage_number)
-
-    # Grant access to next stage if this is not the last stage
-    if stage_number < 9:
-        next_stage = stage_number + 1
-        access_fields = {
-            2: 'mandala_2_access',
-            3: 'mandala_3_access',
-            4: 'rudraksha_8_mukhi_access',
-            5: 'rudraksha_11_mukhi_access',
-            6: 'rudraksha_14_mukhi_access',
-            7: 'pratham_charana_diksha_access',
-            8: 'dutiya_charana_access',
-            9: 'tritiya_charana_access'
-        }
-
-        if next_stage in access_fields:
-            setattr(user, access_fields[next_stage], True)
-            user.start_stage(next_stage)
+    pair = STAGE_ID_TO_CHARANA_MANDALA.get(stage_number)
+    if pair:
+        c_key, m_num = pair
+        att = MandalaAttempt.query.filter_by(
+            user_id=user.id, charana=c_key, mandala_number=m_num
+        ).order_by(MandalaAttempt.attempt_number.desc(), MandalaAttempt.id.desc()).first()
+        if att:
+            att.status = 'completed'
+            att.ended_at = now
+        else:
+            db.session.add(MandalaAttempt(
+                user_id=user.id, charana=c_key, mandala_number=m_num,
+                attempt_number=1, status='completed', started_at=now, ended_at=now
+            ))
+        unlock_next_mandala_sequentially(user, c_key, m_num, now=now, created_by=current_user.id)
 
     db.session.commit()
 
@@ -1566,20 +1576,7 @@ def request_stage_access():
         if stage_number is not None:
             stage_number = int(stage_number)
         
-        # Map stage number to Charana & Mandala
-        stage_charana_map = {
-            1: ('purva', 1),
-            2: ('purva', 2),
-            3: ('purva', 3),
-            7: ('pratham', 1), 72: ('pratham', 2), 73: ('pratham', 3),
-            4: ('rudraksha_8', 1), 42: ('rudraksha_8', 2), 43: ('rudraksha_8', 3),
-            5: ('rudraksha_11', 1), 52: ('rudraksha_11', 2), 53: ('rudraksha_11', 3),
-            8: ('dutiya', 1), 82: ('dutiya', 2), 83: ('dutiya', 3),
-            6: ('rudraksha_14', 1), 62: ('rudraksha_14', 2), 63: ('rudraksha_14', 3),
-            9: ('tritiya', 1), 92: ('tritiya', 2), 93: ('tritiya', 3)
-        }
-
-        # Check for custom mandala request (> 1000)
+        # Check for custom mandala request (> 1000) or canonical stage ID
         custom_mandala = None
         if stage_number > 1000:
             custom_mandala = UserCustomMandala.query.get(stage_number - 1000)
@@ -1587,14 +1584,14 @@ def request_stage_access():
                 return jsonify({'success': False, 'message': 'Custom mandala not found'}), 404
             charana_name = custom_mandala.charana
             m_num = custom_mandala.mandala_number
-        elif stage_number in stage_charana_map:
-            charana_name, m_num = stage_charana_map[stage_number]
+        elif stage_number in STAGE_ID_TO_CHARANA_MANDALA:
+            charana_name, m_num = STAGE_ID_TO_CHARANA_MANDALA[stage_number]
         else:
             charana_name = (data.get('charana') or 'purva').lower().strip()
             m_num = stage_number
 
         # Check if user already has access to this stage
-        if stage_number <= 9 and current_user.has_mandala_access(stage_number):
+        if current_user.has_mandala_access(stage_number):
             return jsonify({'success': False, 'message': 'You already have access to this stage'}), 400
         if custom_mandala and custom_mandala.is_accessible:
             return jsonify({'success': False, 'message': 'You already have access to this mandala'}), 400
@@ -1631,21 +1628,7 @@ def request_stage_access():
         db.session.add(new_request)
         db.session.commit()
 
-        stage_names = {
-            1: 'Purva Charan · Mandala 1',
-            2: 'Purva Charan · Mandala 2',
-            3: 'Purva Charan · Mandala 3',
-            7: 'Pratham Charana · Mandala 1',
-            4: 'Pratham Charana · Mandala 2 (8 Mukhi)',
-            5: 'Pratham Charana · Mandala 3 (11 Mukhi)',
-            8: 'Dutiya Charana · Mandala 1',
-            6: 'Dutiya Charana · Mandala 2 (14 Mukhi)',
-            83: 'Dutiya Charana · Mandala 3',
-            9: 'Tritiya Charana · Mandala 1',
-            92: 'Tritiya Charana · Mandala 2',
-            93: 'Tritiya Charana · Mandala 3'
-        }
-        stage_name = custom_mandala.title if custom_mandala else stage_names.get(stage_number, f'Stage {stage_number}')
+        stage_name = custom_mandala.title if custom_mandala else new_request.get_stage_name()
 
         return jsonify({
             'success': True,
@@ -1723,43 +1706,32 @@ def approve_stage_request(request_id):
         action = request.form.get('action', 'approve')  # 'approve' or 'reject'
         
         if action == 'approve':
-            # Grant access to the stage
             user = access_request.user
-            
-            # Grant access based on stage number
-            if access_request.stage_number == 2:
-                user.mandala_2_access = True
-            elif access_request.stage_number == 3:
-                user.mandala_3_access = True
-            elif access_request.stage_number == 4:
-                user.rudraksha_8_mukhi_access = True
-            elif access_request.stage_number == 5:
-                user.rudraksha_11_mukhi_access = True
-            elif access_request.stage_number == 6:
-                user.rudraksha_14_mukhi_access = True
-            elif access_request.stage_number == 7:
-                user.pratham_charana_diksha_access = True
-            elif access_request.stage_number == 8:
-                user.dutiya_charana_access = True
-            elif access_request.stage_number == 9:
-                user.tritiya_charana_access = True
+            now = datetime.utcnow()
+            st_num = access_request.stage_number
+
             # Devi Mandala stages (Devi Padathi - Kamakhya Sadhana)
-            elif access_request.stage_number == 101:
+            if st_num == 101:
                 user.devi_mandala_1_access = True
-            elif access_request.stage_number == 102:
+            elif st_num == 102:
                 user.devi_mandala_2_access = True
-            elif access_request.stage_number == 103:
+            elif st_num == 103:
                 user.devi_mandala_3_access = True
-            
-            # Start the stage if it's the next one
-            next_stage = user.get_next_required_stage()
-            if next_stage == access_request.stage_number:
-                user.start_stage(access_request.stage_number)
-            
+            elif st_num and st_num > 1000:
+                cm = UserCustomMandala.query.get(st_num - 1000)
+                if not cm or cm.user_id != user.id:
+                    return jsonify({'success': False, 'message': 'Requested custom mandala was not found.'}), 404
+                grant_mandala_access_and_start(user, cm.charana, cm.mandala_number, now=now, created_by=current_user.id)
+            elif st_num in STAGE_ID_TO_CHARANA_MANDALA:
+                c_key, m_num = STAGE_ID_TO_CHARANA_MANDALA[st_num]
+                grant_mandala_access_and_start(user, c_key, m_num, now=now, created_by=current_user.id)
+            else:
+                return jsonify({'success': False, 'message': f'Unsupported stage identifier ({st_num}).'}), 400
+
             access_request.status = 'approved'
-            access_request.reviewed_at = datetime.utcnow()
+            access_request.reviewed_at = now
             access_request.reviewed_by = current_user.id
-            
+
             db.session.commit()
             
             return jsonify({
@@ -1944,69 +1916,32 @@ def admin_toggle_mandala(user_id):
             grant_access = grant_access.lower() in ('true', '1', 'yes', 'on')
 
         now = datetime.utcnow()
-        # Handle standard base stages
-        if charana == 'purva':
-            if mandala_number == 1:
-                user.mandala_1_access = bool(grant_access)
-                if grant_access and not user.mandala_1_started_at:
-                    user.mandala_1_started_at = now
-            elif mandala_number == 2:
-                user.mandala_2_access = bool(grant_access)
-                if grant_access and not user.mandala_2_started_at:
-                    user.mandala_2_started_at = now
-            elif mandala_number == 3:
-                user.mandala_3_access = bool(grant_access)
-                if grant_access and not user.mandala_3_started_at:
-                    user.mandala_3_started_at = now
-        elif charana == 'pratham':
-            if mandala_number == 1:
-                user.pratham_charana_diksha_access = bool(grant_access)
-                if grant_access and not user.pratham_charana_diksha_started_at:
-                    user.pratham_charana_diksha_started_at = now
-        elif charana == 'rudraksha_8':
-            if mandala_number == 1:
-                user.rudraksha_8_mukhi_access = bool(grant_access)
-                if grant_access and not user.rudraksha_8_mukhi_started_at:
-                    user.rudraksha_8_mukhi_started_at = now
-        elif charana == 'rudraksha_11':
-            if mandala_number == 1:
-                user.rudraksha_11_mukhi_access = bool(grant_access)
-                if grant_access and not user.rudraksha_11_mukhi_started_at:
-                    user.rudraksha_11_mukhi_started_at = now
-        elif charana == 'dutiya':
-            if mandala_number == 1:
-                user.dutiya_charana_access = bool(grant_access)
-                if grant_access and not user.dutiya_charana_started_at:
-                    user.dutiya_charana_started_at = now
-        elif charana == 'rudraksha_14':
-            if mandala_number == 1:
-                user.rudraksha_14_mukhi_access = bool(grant_access)
-                if grant_access and not user.rudraksha_14_mukhi_started_at:
-                    user.rudraksha_14_mukhi_started_at = now
-        elif charana == 'tritiya':
-            if mandala_number == 1:
-                user.tritiya_charana_access = bool(grant_access)
-                if grant_access and not user.tritiya_charana_started_at:
-                    user.tritiya_charana_started_at = now
+        if grant_access:
+            grant_mandala_access_and_start(user, charana, mandala_number, now=now, created_by=current_user.id)
+        else:
+            if charana == 'purva':
+                if mandala_number == 1:
+                    user.mandala_1_access = False
+                elif mandala_number == 2:
+                    user.mandala_2_access = False
+                elif mandala_number == 3:
+                    user.mandala_3_access = False
+            elif mandala_number == 1:
+                col_map = {
+                    'pratham': 'pratham_charana_diksha_access',
+                    'rudraksha_8': 'rudraksha_8_mukhi_access',
+                    'rudraksha_11': 'rudraksha_11_mukhi_access',
+                    'dutiya': 'dutiya_charana_access',
+                    'rudraksha_14': 'rudraksha_14_mukhi_access',
+                    'tritiya': 'tritiya_charana_access',
+                }
+                if charana in col_map:
+                    setattr(user, col_map[charana], False)
 
-        # Handle custom mandalas or overrides for stages without dedicated User columns
-        custom_m = UserCustomMandala.query.filter_by(user_id=user.id, charana=charana, mandala_number=mandala_number).first()
-        if not custom_m and mandala_number in (2, 3) and charana != 'purva':
-            custom_m = UserCustomMandala(
-                user_id=user.id,
-                charana=charana,
-                mandala_number=mandala_number,
-                title=f"Mandala {mandala_number}",
-                duration_days=48,
-                is_accessible=bool(grant_access),
-                started_at=now if grant_access else None,
-                created_by=current_user.id
-            )
-            db.session.add(custom_m)
-        elif custom_m:
-            custom_m.is_accessible = bool(grant_access)
-            if grant_access and not custom_m.started_at:
-                custom_m.started_at = now
+            custom_m = UserCustomMandala.query.filter_by(user_id=user.id, charana=charana, mandala_number=mandala_number).first()
+            if custom_m:
+                custom_m.is_accessible = False
+            user.clear_journey_cache()
 
         db.session.commit()
         status_word = "granted" if grant_access else "revoked"
@@ -2061,20 +1996,7 @@ def admin_complete_mandala(user_id):
                 user.tritiya_charana_completed_at = now if is_completed else None
 
         custom_m = UserCustomMandala.query.filter_by(user_id=user.id, charana=charana, mandala_number=mandala_number).first()
-        if not custom_m and mandala_number in (2, 3) and charana != 'purva':
-            custom_m = UserCustomMandala(
-                user_id=user.id,
-                charana=charana,
-                mandala_number=mandala_number,
-                title=f"Mandala {mandala_number}",
-                duration_days=48,
-                is_accessible=True,
-                is_completed=bool(is_completed),
-                completed_at=now if is_completed else None,
-                created_by=current_user.id
-            )
-            db.session.add(custom_m)
-        elif custom_m:
+        if custom_m:
             custom_m.is_completed = bool(is_completed)
             custom_m.completed_at = now if is_completed else None
 
@@ -2090,6 +2012,11 @@ def admin_complete_mandala(user_id):
                     user_id=user.id, charana=charana, mandala_number=mandala_number,
                     attempt_number=1, status='completed', started_at=now, ended_at=now
                 ))
+            unlock_next_mandala_sequentially(user, charana, mandala_number, now=now, created_by=current_user.id)
+        elif active_att and active_att.status == 'completed':
+            active_att.status = 'in_progress'
+            active_att.ended_at = None
+            user.clear_journey_cache()
         elif active_att and active_att.status == 'completed':
             active_att.status = 'in_progress'
             active_att.ended_at = None
@@ -2151,11 +2078,7 @@ def admin_decide_charana_submission(submission_id):
                 if idx + 1 < len(charana_sequence):
                     next_c = charana_sequence[idx + 1]
                     next_charana_unlocked = next_c
-                    acc_col, start_col = next_access_map.get(next_c, (None, None))
-                    if acc_col:
-                        setattr(user, acc_col, True)
-                    if start_col and not getattr(user, start_col, None):
-                        setattr(user, start_col, now)
+                    grant_mandala_access_and_start(user, next_c, 1, now=now, created_by=current_user.id)
 
         notify_sadhaka_charana_decision(user, sub, commit=False)
         db.session.commit()
@@ -2228,10 +2151,7 @@ def admin_unlock_charana(user_id):
         if charana not in access_map:
             return jsonify({'success': False, 'message': 'Invalid Charana key.'}), 400
 
-        acc_col, start_col = access_map[charana]
-        setattr(user, acc_col, True)
-        if not getattr(user, start_col, None):
-            setattr(user, start_col, now)
+        grant_mandala_access_and_start(user, charana, 1, now=now, created_by=current_user.id)
 
         db.session.commit()
         return jsonify({

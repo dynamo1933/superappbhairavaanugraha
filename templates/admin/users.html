@@ -2699,6 +2699,15 @@ function setupUserActions() {
     });
 }
 
+async function parseAjaxJson(res) {
+    const raw = await res.text();
+    try {
+        return JSON.parse(raw);
+    } catch (e) {
+        throw new Error(`Unexpected response (HTTP ${res.status}). Please refresh the page and try again.`);
+    }
+}
+
 function executeUserAction(userId, action, notes) {
     const csrfToken = document.querySelector('input[name="csrf_token"]');
     if (!csrfToken) {
@@ -2710,6 +2719,8 @@ function executeUserAction(userId, action, notes) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
         },
         body: new URLSearchParams({
             'user_id': userId,
@@ -2718,7 +2729,7 @@ function executeUserAction(userId, action, notes) {
             'csrf_token': csrfToken.value
         })
     })
-    .then(res => res.json())
+    .then(parseAjaxJson)
     .then(data => {
         if (data.success) {
             showToast(data.message, 'success');
@@ -2729,7 +2740,7 @@ function executeUserAction(userId, action, notes) {
     })
     .catch(err => {
         console.error('User action error:', err);
-        showToast('A network error occurred. Please try again.', 'error');
+        showToast(err.message || 'A network error occurred. Please try again.', 'error');
     });
 }
 
@@ -2771,13 +2782,15 @@ function handleStageRequest(requestId, action) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
         },
         body: new URLSearchParams({
             'action': action,
             'csrf_token': csrfToken.value
         })
     })
-    .then(res => res.json())
+    .then(parseAjaxJson)
     .then(data => {
         if (data.success) {
             showToast(data.message, 'success');

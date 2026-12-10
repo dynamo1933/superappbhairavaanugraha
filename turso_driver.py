@@ -170,11 +170,16 @@ class LibsqlConnection:
         self.baton = None
         self.isolation_level = None
 
-        self.session = requests.Session()
+        self.session = self._build_session()
+
+    def _build_session(self):
+        """Create a configured HTTP session for Turso pipeline requests."""
+        session = requests.Session()
         headers = {"Content-Type": "application/json"}
-        if auth_token:
-            headers["Authorization"] = f"Bearer {auth_token}"
-        self.session.headers.update(headers)
+        if self.auth_token:
+            headers["Authorization"] = f"Bearer {self.auth_token}"
+        session.headers.update(headers)
+        return session
 
     def _execute_stmt(self, sql, packed_args):
         payload = {
@@ -190,10 +195,23 @@ class LibsqlConnection:
             ]
         }
 
-        try:
-            resp = self.session.post(self.pipeline_url, json=payload, timeout=20)
-        except Exception as e:
-            raise OperationalError(f"Network error connecting to Turso: {e}") from e
+        resp = None
+        for attempt in range(2):
+            try:
+                resp = self.session.post(self.pipeline_url, json=payload, timeout=20)
+                break
+            except requests.exceptions.ConnectionError as e:
+                # Pooled keep-alive sockets can go stale while idle; rebuild once before failing
+                if attempt == 0 and self.baton is None:
+                    try:
+                        self.session.close()
+                    except Exception:
+                        pass
+                    self.session = self._build_session()
+                    continue
+                raise OperationalError(f"Network error connecting to Turso: {e}") from e
+            except Exception as e:
+                raise OperationalError(f"Network error connecting to Turso: {e}") from e
 
         if resp.status_code != 200:
             raise OperationalError(f"Turso HTTP {resp.status_code}: {resp.text}")

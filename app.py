@@ -221,7 +221,9 @@ print(f"[+] Active Database: Turso Cloud ({urlparse.urlparse(db_url).netloc})", 
 from models import (
     db, User, DonationPurpose, OfflineDonation, MandalaSadhanaRegistration,
     StageAccessRequest, ChatMessage, PasswordResetRequest, UserCustomMandala,
-    MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification
+    MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification,
+    STAGE_ID_TO_CHARANA_MANDALA, CHARANA_LABELS, LEGACY_CHARANA_MANDALA_COLUMNS,
+    grant_mandala_access_and_start, unlock_next_mandala_sequentially,
 )
 from notifications import (
     notify_admins_charana_submitted, notify_admins_sadhana_query,
@@ -250,6 +252,26 @@ login_manager.init_app(app)
 login_manager.login_view = 'auth.login'
 login_manager.login_message = 'Please log in to access this sacred portal.'
 login_manager.login_message_category = 'info'
+
+def _wants_json_response():
+    """Return True when the incoming request expects a JSON error payload rather than HTML."""
+    accept = (request.headers.get('Accept') or '').lower()
+    return (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or 'application/json' in accept
+        or request.path.startswith('/api/')
+    )
+
+@login_manager.unauthorized_handler
+def handle_unauthorized():
+    if _wants_json_response():
+        return jsonify({
+            'success': False,
+            'message': 'Your session has expired. Please refresh and sign in again.'
+        }), 401
+    flash(login_manager.login_message, login_manager.login_message_category)
+    return redirect(url_for('auth.login', next=request.url))
 
 app.register_blueprint(auth, url_prefix='/auth')
 
@@ -683,7 +705,7 @@ CHARANA_PADDHATI_META = {
         'title': 'Tritiya Charana',
         'sadhana_type': 'Tṛtīya Charaṇa',
         'icon': '⭐',
-        'phase': 'Phase IV · Sahaja Samadhi & Supreme Union',
+        'phase': 'Phase III · Sahaja Samadhi & Supreme Union',
         'summary': 'Non-dual Drishti and spontaneous Sahaja awareness where every breath and action becomes a living offering to Bhairava.',
         'guidelines': [
             'Abide in effortless witness consciousness throughout daily duties.',
@@ -693,17 +715,6 @@ CHARANA_PADDHATI_META = {
         'mantra': '|| सर्वं भैरव स्वरूपम् · ॐ भैरवाय नमः ||'
     }
 }
-
-STAGE_ID_TO_CHARANA_MANDALA = {
-    1: ('purva', 1), 2: ('purva', 2), 3: ('purva', 3),
-    7: ('pratham', 1), 72: ('pratham', 2), 73: ('pratham', 3),
-    4: ('rudraksha_8', 1), 42: ('rudraksha_8', 2), 43: ('rudraksha_8', 3),
-    5: ('rudraksha_11', 1), 52: ('rudraksha_11', 2), 53: ('rudraksha_11', 3),
-    8: ('dutiya', 1), 82: ('dutiya', 2), 83: ('dutiya', 3),
-    6: ('rudraksha_14', 1), 62: ('rudraksha_14', 2), 63: ('rudraksha_14', 3),
-    9: ('tritiya', 1), 92: ('tritiya', 2), 93: ('tritiya', 3),
-}
-
 
 def _resolve_stage_to_charana_mandala(stage_id):
     """Map numeric stage_id (1..9, 42..93, or custom > 1000) to (charana, mandala_number, custom_mandala)."""
@@ -721,18 +732,7 @@ def _resolve_stage_to_charana_mandala(stage_id):
 def _sync_legacy_user_mandala_state(user, charana, mandala_number, started_at=None, completed_at=None, clear_completed=False):
     """Keep legacy User columns and UserCustomMandala rows synchronized with MandalaAttempt actions."""
     charana = (charana or 'purva').lower().strip()
-    legacy_map = {
-        ('purva', 1): ('mandala_1_access', 'mandala_1_started_at', 'mandala_1_completed_at'),
-        ('purva', 2): ('mandala_2_access', 'mandala_2_started_at', 'mandala_2_completed_at'),
-        ('purva', 3): ('mandala_3_access', 'mandala_3_started_at', 'mandala_3_completed_at'),
-        ('rudraksha_8', 1): ('rudraksha_8_mukhi_access', 'rudraksha_8_mukhi_started_at', 'rudraksha_8_mukhi_completed_at'),
-        ('rudraksha_11', 1): ('rudraksha_11_mukhi_access', 'rudraksha_11_mukhi_started_at', 'rudraksha_11_mukhi_completed_at'),
-        ('rudraksha_14', 1): ('rudraksha_14_mukhi_access', 'rudraksha_14_mukhi_started_at', 'rudraksha_14_mukhi_completed_at'),
-        ('pratham', 1): ('pratham_charana_diksha_access', 'pratham_charana_diksha_started_at', 'pratham_charana_diksha_completed_at'),
-        ('dutiya', 1): ('dutiya_charana_access', 'dutiya_charana_started_at', 'dutiya_charana_completed_at'),
-        ('tritiya', 1): ('tritiya_charana_access', 'tritiya_charana_started_at', 'tritiya_charana_completed_at'),
-    }
-    fields = legacy_map.get((charana, mandala_number))
+    fields = LEGACY_CHARANA_MANDALA_COLUMNS.get((charana, mandala_number))
     if fields:
         _, start_col, comp_col = fields
         if started_at is not None:
@@ -752,6 +752,7 @@ def _sync_legacy_user_mandala_state(user, charana, mandala_number, started_at=No
         elif completed_at is not None:
             custom_m.is_completed = True
             custom_m.completed_at = completed_at
+    user.clear_journey_cache()
 
 
 def _get_or_create_active_attempt(user, charana, mandala_number, started_at=None, vow_id=None):
@@ -821,10 +822,19 @@ def sadhana_paddhati_page():
         guruji_decisions = []
         sadhana_queries = []
 
+        stage_access_lookup = {}
+        stage_completed_lookup = {}
+        subject_is_admin = False
+
         # Get Charana mandalas & completion states for all 7 stages (preloaded in 4 queries total)
         if u_for_data and u_for_data.is_authenticated:
+            subject_is_admin = u_for_data.is_admin()
             preloaded = u_for_data.preload_journey_data()
             mandalas_map = {c_key: u_for_data.get_charana_mandalas(c_key) for c_key in CHARANA_ORDER}
+            for m_list in mandalas_map.values():
+                for m_item in m_list:
+                    stage_access_lookup[m_item['stage_id']] = bool(m_item.get('is_accessible'))
+                    stage_completed_lookup[m_item['stage_id']] = bool(m_item.get('is_completed'))
 
             purva_mandalas = mandalas_map['purva']
             pratham_mandalas = mandalas_map['pratham']
@@ -835,17 +845,17 @@ def sadhana_paddhati_page():
             tritiya_mandalas = mandalas_map['tritiya']
 
             purva_completed = u_for_data.is_charana_completed('purva')
-            pratham_unlocked = is_admin or u_for_data.is_charana_unlocked('pratham')
+            pratham_unlocked = subject_is_admin or u_for_data.is_charana_unlocked('pratham')
             pratham_completed = u_for_data.is_charana_completed('pratham')
-            rudraksha_8_unlocked = is_admin or u_for_data.is_charana_unlocked('rudraksha_8')
+            rudraksha_8_unlocked = subject_is_admin or u_for_data.is_charana_unlocked('rudraksha_8')
             rudraksha_8_completed = u_for_data.is_charana_completed('rudraksha_8')
-            rudraksha_11_unlocked = is_admin or u_for_data.is_charana_unlocked('rudraksha_11')
+            rudraksha_11_unlocked = subject_is_admin or u_for_data.is_charana_unlocked('rudraksha_11')
             rudraksha_11_completed = u_for_data.is_charana_completed('rudraksha_11')
-            dutiya_unlocked = is_admin or u_for_data.is_charana_unlocked('dutiya')
+            dutiya_unlocked = subject_is_admin or u_for_data.is_charana_unlocked('dutiya')
             dutiya_completed = u_for_data.is_charana_completed('dutiya')
-            rudraksha_14_unlocked = is_admin or u_for_data.is_charana_unlocked('rudraksha_14')
+            rudraksha_14_unlocked = subject_is_admin or u_for_data.is_charana_unlocked('rudraksha_14')
             rudraksha_14_completed = u_for_data.is_charana_completed('rudraksha_14')
-            tritiya_unlocked = is_admin or u_for_data.is_charana_unlocked('tritiya')
+            tritiya_unlocked = subject_is_admin or u_for_data.is_charana_unlocked('tritiya')
             tritiya_completed = u_for_data.is_charana_completed('tritiya')
 
             unlocked_map = {
@@ -875,7 +885,7 @@ def sadhana_paddhati_page():
                     'meta': CHARANA_PADDHATI_META[c_key],
                     'unlocked': c_unlocked,
                     'mandalas_completed': c_mandalas_done,
-                    'completed': c_approved or is_admin,
+                    'completed': c_approved or subject_is_admin,
                     'approved': c_approved,
                     'submission': c_sub.to_dict() if c_sub else None,
                     'can_submit': can_submit,
@@ -987,29 +997,29 @@ def sadhana_paddhati_page():
             'user_vows': user_vows,
             'guruji_decisions': guruji_decisions,
             'sadhana_queries': sadhana_queries,
-            # Preserve backwards compatibility for stage click test and legacy variables
-            'acc_1': True,
-            'acc_2': is_admin or (is_auth and current_user.has_mandala_access(2)),
-            'acc_3': is_admin or (is_auth and current_user.has_mandala_access(3)),
-            'acc_4': is_admin or (is_auth and current_user.has_mandala_access(4)),
-            'acc_5': is_admin or (is_auth and current_user.has_mandala_access(5)),
-            'acc_6': is_admin or (is_auth and current_user.has_mandala_access(6)),
-            'acc_7': is_admin or (is_auth and current_user.has_mandala_access(7)),
-            'acc_8': is_admin or (is_auth and current_user.has_mandala_access(8)),
-            'acc_9': is_admin or (is_auth and current_user.has_mandala_access(9)),
+            # State for selected devotee (or current user)
+            'acc_1': stage_access_lookup.get(1, False) if is_auth else True,
+            'acc_2': stage_access_lookup.get(2, False) if is_auth else False,
+            'acc_3': stage_access_lookup.get(3, False) if is_auth else False,
+            'acc_4': stage_access_lookup.get(4, False) if is_auth else False,
+            'acc_5': stage_access_lookup.get(5, False) if is_auth else False,
+            'acc_6': stage_access_lookup.get(6, False) if is_auth else False,
+            'acc_7': stage_access_lookup.get(7, False) if is_auth else False,
+            'acc_8': stage_access_lookup.get(8, False) if is_auth else False,
+            'acc_9': stage_access_lookup.get(9, False) if is_auth else False,
             # Devi Mandala 1 is accessible by default; Devi 2 & 3 require admin access
-            'acc_d1': True,
-            'acc_d2': is_admin or (is_auth and current_user.has_devi_mandala_access(2)),
-            'acc_d3': is_admin or (is_auth and current_user.has_devi_mandala_access(3)),
-            'comp_1': current_user.is_stage_completed(1) if is_auth else False,
-            'comp_2': current_user.is_stage_completed(2) if is_auth else False,
-            'comp_3': current_user.is_stage_completed(3) if is_auth else False,
-            'comp_4': current_user.is_stage_completed(4) if is_auth else False,
-            'comp_5': current_user.is_stage_completed(5) if is_auth else False,
-            'comp_6': current_user.is_stage_completed(6) if is_auth else False,
-            'comp_7': current_user.is_stage_completed(7) if is_auth else False,
-            'comp_8': current_user.is_stage_completed(8) if is_auth else False,
-            'comp_9': current_user.is_stage_completed(9) if is_auth else False,
+            'acc_d1': True if not is_auth else (subject_is_admin or bool(u_for_data.has_devi_mandala_access(1))),
+            'acc_d2': subject_is_admin or (bool(u_for_data and u_for_data.is_authenticated and u_for_data.has_devi_mandala_access(2))),
+            'acc_d3': subject_is_admin or (bool(u_for_data and u_for_data.is_authenticated and u_for_data.has_devi_mandala_access(3))),
+            'comp_1': stage_completed_lookup.get(1, False),
+            'comp_2': stage_completed_lookup.get(2, False),
+            'comp_3': stage_completed_lookup.get(3, False),
+            'comp_4': stage_completed_lookup.get(4, False),
+            'comp_5': stage_completed_lookup.get(5, False),
+            'comp_6': stage_completed_lookup.get(6, False),
+            'comp_7': stage_completed_lookup.get(7, False),
+            'comp_8': stage_completed_lookup.get(8, False),
+            'comp_9': stage_completed_lookup.get(9, False),
         }
         return render_template('sadhana_paddhati.html', **context)
     except Exception as e:
@@ -1098,9 +1108,9 @@ def stage_page(stage_num):
         flash('Invalid stage identifier.', 'error')
         return redirect(url_for('sadhana_paddhati_page'))
 
-    # Preserve strict access checks for stages 2-9 & dynamic mandalas
+    # Enforce access checks across all stages (1-9 & dynamic/custom mandalas)
     if stage_num <= 9:
-        if stage_num > 1 and not (current_user.is_admin() or current_user.has_mandala_access(stage_num)):
+        if not (current_user.is_admin() or current_user.has_mandala_access(stage_num)):
             flash('You do not have access to this sacred stage yet. Please complete previous mandalas or submit an access request to the administrator.', 'warning')
             return redirect(url_for('sadhana_paddhati_page'))
     else:
@@ -1425,12 +1435,15 @@ def api_complete_mandala():
             ).update({'status': 'completed'})
 
         _sync_legacy_user_mandala_state(current_user, charana, mandala_number, started_at=att.started_at, completed_at=now)
+        # Sequentially unlock ONLY the next Mandala (N + 1) and start its 48-day clock
+        next_mandala_unlocked = unlock_next_mandala_sequentially(current_user, charana, mandala_number, now=now)
         db.session.commit()
 
         return jsonify({
             'success': True,
             'message': f'{CHARANA_PADDHATI_META[charana]["title"]} · Mandala {mandala_number} marked as completed! ॐ नमः शिवाय ॥',
             'attempt': att.to_dict(),
+            'next_mandala_unlocked': next_mandala_unlocked,
             'mandalas_completed_in_charana': current_user.are_mandalas_completed(charana)
         })
     except Exception as e:
@@ -2372,13 +2385,13 @@ def format_date_filter(val, fmt='%B %d, %Y'):
 @app.errorhandler(CSRFError)
 def handle_csrf_error(e):
     """Gracefully handle expired or invalid CSRF tokens without raw Bad Request crash"""
-    flash('Your security session timed out. Please sign in again.', 'warning')
-    if request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+    if _wants_json_response():
         return jsonify({
             'success': False,
             'message': 'Security token expired. Please refresh the page and try again.'
         }), 400
-    
+
+    flash('Your security session timed out. Please sign in again.', 'warning')
     # Redirect back to the referrer or login page so a fresh token is generated
     target = request.referrer or url_for('auth.login')
     return redirect(target)
@@ -2406,6 +2419,11 @@ def internal_error(error):
     except Exception:
         pass
     print("500 ERROR CAUGHT:\n", err_msg, file=sys.stderr)
+    if _wants_json_response():
+        return jsonify({
+            'success': False,
+            'message': 'A server error occurred while processing the request. Please try again.'
+        }), 500
     return render_template('500.html', page_title='Internal Server Error - Bhairava Anugraha'), 500
 @app.after_request
 def apply_security_headers(response):

@@ -6,6 +6,116 @@ from sqlalchemy.orm import synonym
 
 db = SQLAlchemy()
 
+CHARANA_LABELS = {
+    'purva': 'Purva Charan',
+    'pratham': 'Pratham Charana Diksha',
+    'rudraksha_8': '8 Mukhi Rudraksha Diksha',
+    'rudraksha_11': '11 Mukhi Rudraksha Diksha',
+    'dutiya': 'Dutiya Charana',
+    'rudraksha_14': '14 Mukhi Rudraksha Diksha',
+    'tritiya': 'Tritiya Charana',
+}
+
+STAGE_ID_TO_CHARANA_MANDALA = {
+    1: ('purva', 1), 2: ('purva', 2), 3: ('purva', 3),
+    7: ('pratham', 1), 72: ('pratham', 2), 73: ('pratham', 3),
+    4: ('rudraksha_8', 1), 42: ('rudraksha_8', 2), 43: ('rudraksha_8', 3),
+    5: ('rudraksha_11', 1), 52: ('rudraksha_11', 2), 53: ('rudraksha_11', 3),
+    8: ('dutiya', 1), 82: ('dutiya', 2), 83: ('dutiya', 3),
+    6: ('rudraksha_14', 1), 62: ('rudraksha_14', 2), 63: ('rudraksha_14', 3),
+    9: ('tritiya', 1), 92: ('tritiya', 2), 93: ('tritiya', 3),
+}
+
+LEGACY_CHARANA_MANDALA_COLUMNS = {
+    ('purva', 1): ('mandala_1_access', 'mandala_1_started_at', 'mandala_1_completed_at'),
+    ('purva', 2): ('mandala_2_access', 'mandala_2_started_at', 'mandala_2_completed_at'),
+    ('purva', 3): ('mandala_3_access', 'mandala_3_started_at', 'mandala_3_completed_at'),
+    ('pratham', 1): ('pratham_charana_diksha_access', 'pratham_charana_diksha_started_at', 'pratham_charana_diksha_completed_at'),
+    ('rudraksha_8', 1): ('rudraksha_8_mukhi_access', 'rudraksha_8_mukhi_started_at', 'rudraksha_8_mukhi_completed_at'),
+    ('rudraksha_11', 1): ('rudraksha_11_mukhi_access', 'rudraksha_11_mukhi_started_at', 'rudraksha_11_mukhi_completed_at'),
+    ('dutiya', 1): ('dutiya_charana_access', 'dutiya_charana_started_at', 'dutiya_charana_completed_at'),
+    ('rudraksha_14', 1): ('rudraksha_14_mukhi_access', 'rudraksha_14_mukhi_started_at', 'rudraksha_14_mukhi_completed_at'),
+    ('tritiya', 1): ('tritiya_charana_access', 'tritiya_charana_started_at', 'tritiya_charana_completed_at'),
+}
+
+
+def grant_mandala_access_and_start(user, charana, mandala_number, now=None, created_by=None):
+    """Unlock a specific Charana Mandala for a user and start its 48-day attempt timer if not already started."""
+    now = now or datetime.utcnow()
+    charana = (charana or 'purva').lower().strip()
+    mandala_number = int(mandala_number or 1)
+
+    cols = LEGACY_CHARANA_MANDALA_COLUMNS.get((charana, mandala_number))
+    if cols:
+        acc_col, start_col, _ = cols
+        setattr(user, acc_col, True)
+        if not getattr(user, start_col, None):
+            setattr(user, start_col, now)
+
+    custom_m = UserCustomMandala.query.filter_by(
+        user_id=user.id, charana=charana, mandala_number=mandala_number
+    ).first()
+    if custom_m:
+        custom_m.is_accessible = True
+        if not custom_m.started_at:
+            custom_m.started_at = now
+
+    existing_att = MandalaAttempt.query.filter_by(
+        user_id=user.id, charana=charana, mandala_number=mandala_number
+    ).order_by(MandalaAttempt.attempt_number.desc(), MandalaAttempt.id.desc()).first()
+    if not existing_att:
+        start_val = getattr(user, cols[1], None) if cols else (custom_m.started_at if custom_m else now)
+        db.session.add(MandalaAttempt(
+            user_id=user.id,
+            charana=charana,
+            mandala_number=mandala_number,
+            attempt_number=1,
+            status='in_progress',
+            started_at=start_val or now,
+        ))
+    user.clear_journey_cache()
+
+
+def unlock_next_mandala_sequentially(user, charana, completed_mandala_num, now=None, created_by=None):
+    """Upon completing Mandala N, unlock and start ONLY Mandala N+1 in the same Charana."""
+    now = now or datetime.utcnow()
+    charana = (charana or 'purva').lower().strip()
+    user.clear_journey_cache()
+    mandalas = user.get_charana_mandalas(charana)
+    next_m = next((m for m in mandalas if m['mandala_number'] > completed_mandala_num), None)
+    if not next_m:
+        return None
+    next_num = next_m['mandala_number']
+    grant_mandala_access_and_start(user, charana, next_num, now=now, created_by=created_by)
+    return next_num
+
+
+def _parse_dt(val):
+    """Parse datetime or ISO/SQLite timestamp string into naive UTC datetime."""
+    if not val:
+        return None
+    if isinstance(val, str):
+        for p in ('%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d'):
+            try:
+                val = datetime.strptime(val, p)
+                break
+            except Exception:
+                pass
+        if isinstance(val, str):
+            return None
+    if hasattr(val, 'tzinfo') and val.tzinfo:
+        val = val.replace(tzinfo=None)
+    return val
+
+
+def _compute_elapsed_days(start, comp=None, now=None):
+    """Calculate elapsed days between start and completion (or now)."""
+    s_dt = _parse_dt(start)
+    if not s_dt:
+        return 0
+    ref_dt = _parse_dt(comp) or _parse_dt(now) or datetime.utcnow()
+    return max(0, (ref_dt - s_dt).days)
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
@@ -100,27 +210,22 @@ class User(UserMixin, db.Model):
         return self.is_active and (self.is_admin() or self.is_approved)
     
     def has_mandala_access(self, stage_number):
-        """Check if user has access to a specific stage (mandala or rudraksha)"""
+        """Check if user has access to a specific stage (consistent with 7-Charana sequential state)."""
         if self.is_admin():
             return True
-        if stage_number == 1:
-            return bool(self.mandala_1_access)
-        elif stage_number == 2:
-            return bool(self.mandala_2_access)
-        elif stage_number == 3:
-            return bool(self.mandala_3_access)
-        elif stage_number == 4:  # Rudraksha 8 Mukhi
-            return bool(self.rudraksha_8_mukhi_access)
-        elif stage_number == 5:  # Rudraksha 11 Mukhi
-            return bool(self.rudraksha_11_mukhi_access)
-        elif stage_number == 6:  # Rudraksha 14 Mukhi
-            return bool(self.rudraksha_14_mukhi_access)
-        elif stage_number == 7:  # Pratham Charana Diksha
-            return bool(self.pratham_charana_diksha_access)
-        elif stage_number == 8:  # Dutiya Charana
-            return bool(self.dutiya_charana_access)
-        elif stage_number == 9:  # Tritiya Charana
-            return bool(self.tritiya_charana_access)
+        if stage_number and stage_number > 1000:
+            cm = UserCustomMandala.query.get(stage_number - 1000)
+            if not cm or cm.user_id != self.id:
+                return False
+            mandalas = self.get_charana_mandalas(cm.charana)
+            item = next((m for m in mandalas if m['stage_id'] == stage_number), None)
+            return bool(item and item.get('is_accessible'))
+        pair = STAGE_ID_TO_CHARANA_MANDALA.get(stage_number)
+        if pair:
+            charana, m_num = pair
+            mandalas = self.get_charana_mandalas(charana)
+            item = next((m for m in mandalas if m['mandala_number'] == m_num), None)
+            return bool(item and item.get('is_accessible'))
         return False
 
     def has_devi_mandala_access(self, mandala_number):
@@ -424,7 +529,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Asana Siddhi & Prana Stillness',
                     'image': '/static/images/stage_headers/mandala_1_header.jpg',
-                    'is_accessible': True,  # Purva 1 is open to all seekers
+                    'is_accessible': self.is_admin() or (not self.id) or (bool(self.is_approved) and bool(self.mandala_1_access)),
                     'is_completed': self.is_stage_completed(1),
                     'started_at': self.mandala_1_started_at or self.created_at,
                     'completed_at': self.mandala_1_completed_at
@@ -474,7 +579,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Anusthana Sthirata & Mantra Absorption',
                     'image': '/static/images/pratam_charana_header.jpg',
-                    'is_accessible': self.is_admin() or (bool(self.pratham_charana_diksha_access) and self.is_stage_completed(7)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -486,7 +591,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Lineage Siddhi & Foundational Diksha Completion',
                     'image': '/static/images/pratam_charana_header.jpg',
-                    'is_accessible': self.is_admin() or (bool(self.pratham_charana_diksha_access) and self.is_stage_completed(7)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -512,7 +617,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Pranic Stability & Vighna Nashana',
                     'image': '/static/images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.rudraksha_8_mukhi_access) and self.is_stage_completed(4)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -524,7 +629,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Kala Bhairava Protective Seal',
                     'image': '/static/images/8 Mukhi _ Achtgesicht Rudraksha Nepal 20-22 mm.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.rudraksha_8_mukhi_access) and self.is_stage_completed(4)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -550,7 +655,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Ten Directional Shield & Subtle Channel Alignment',
                     'image': '/static/images/rudraksha/rudrakha_11_mukhi.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.rudraksha_11_mukhi_access) and self.is_stage_completed(5)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -562,7 +667,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Indestructible Armor of Consciousness',
                     'image': '/static/images/rudraksha/rudrakha_11_mukhi.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.rudraksha_11_mukhi_access) and self.is_stage_completed(5)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -588,7 +693,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Dissolution of Vaikhari & Awakening of Madhyama',
                     'image': '/static/images/bhairava_black.jpg',
-                    'is_accessible': self.is_admin() or (bool(self.dutiya_charana_access) and self.is_stage_completed(8)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -600,7 +705,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Pashyanti Vision & Divine Heart Space',
                     'image': '/static/images/bhairava_black.jpg',
-                    'is_accessible': self.is_admin() or (bool(self.dutiya_charana_access) and self.is_stage_completed(8)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -626,7 +731,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Subtle Drishti & Awakening of the Inner Eye',
                     'image': '/static/images/rudraksha/rudarakha_14_muki.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.rudraksha_14_mukhi_access) and self.is_stage_completed(6)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -638,7 +743,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Unclouded Witness Consciousness',
                     'image': '/static/images/rudraksha/rudarakha_14_muki.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.rudraksha_14_mukhi_access) and self.is_stage_completed(6)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -664,7 +769,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Perception of Living Cosmic Vibration',
                     'image': '/static/images/bhairava_eight_hands.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.tritiya_charana_access) and self.is_stage_completed(9)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -676,7 +781,7 @@ class User(UserMixin, db.Model):
                     'duration_days': 48,
                     'essence': 'Supreme Realization of Infinite Light & Mahasamadhi',
                     'image': '/static/images/bhairava_eight_hands.jpeg',
-                    'is_accessible': self.is_admin() or (bool(self.tritiya_charana_access) and self.is_stage_completed(9)),
+                    'is_accessible': self.is_admin(),
                     'is_completed': False,
                     'started_at': None,
                     'completed_at': None
@@ -793,35 +898,60 @@ class User(UserMixin, db.Model):
             m['vow_id'] = linked_vow.id if linked_vow else None
             m['vow_start_date'] = linked_vow.sadhana_start_date.strftime('%Y-%m-%d') if (linked_vow and linked_vow.sadhana_start_date) else None
 
-            start = m.get('started_at')
-            comp = m.get('completed_at')
+            m['own_days_elapsed'] = _compute_elapsed_days(m.get('started_at'), m.get('completed_at'), now)
+
+        # Enforce sequential M1 -> M2 -> M3 -> ... progression within the Charana
+        charana_unlocked = self.is_charana_unlocked(charana)
+        for idx, m in enumerate(mandalas):
+            if idx == 0:
+                if charana != 'purva' and self.id and charana_unlocked:
+                    m['is_accessible'] = True
+                if not self.is_admin() and self.id and not charana_unlocked:
+                    m['is_accessible'] = False
+            else:
+                prev_m = mandalas[idx - 1]
+                # Completing Mandala N unlocks Mandala N+1 only (unless explicitly granted earlier)
+                if prev_m.get('is_completed') or m.get('attempt_id') is not None or m.get('started_at') is not None:
+                    m['is_accessible'] = True
+                if not self.is_admin() and self.id and not charana_unlocked:
+                    m['is_accessible'] = False
+
+        # Compute display progress and request/completion gates for each card
+        for idx, m in enumerate(mandalas):
             dur = m.get('duration_days', 48) or 48
-            days_elapsed = 0
+            own_elapsed = m.get('own_days_elapsed', 0)
 
-            if start:
-                try:
-                    if isinstance(start, str):
-                        for p in ('%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d'):
-                            try:
-                                start = datetime.strptime(start, p)
-                                break
-                            except Exception:
-                                pass
-                    if hasattr(start, 'tzinfo') and start and start.tzinfo:
-                        start = start.replace(tzinfo=None)
-                    
-                    ref_time = comp or now
-                    if hasattr(ref_time, 'tzinfo') and ref_time and ref_time.tzinfo:
-                        ref_time = ref_time.replace(tzinfo=None)
-
-                    days_elapsed = max(0, (ref_time - start).days)
-                except Exception:
-                    days_elapsed = 0
-
-            m['days_elapsed'] = days_elapsed
-            m['days_remaining'] = max(0, dur - days_elapsed) if not m.get('is_completed') else 0
-            m['can_request_next'] = (days_elapsed >= dur) or m.get('is_completed') or self.is_admin()
-            m['can_submit_completion'] = (not m.get('is_completed')) and bool(m.get('is_accessible')) and ((days_elapsed >= dur) or self.is_admin())
+            if m.get('is_accessible') or m.get('is_completed'):
+                m['days_elapsed'] = own_elapsed
+                m['days_remaining'] = max(0, dur - own_elapsed) if not m.get('is_completed') else 0
+                m['prereq_title'] = None
+                m['prereq_completed'] = True
+                m['prereq_stage_id'] = None
+                m['can_request_next'] = True
+                m['can_submit_completion'] = (not m.get('is_completed')) and bool(m.get('is_accessible')) and ((own_elapsed >= dur) or self.is_admin())
+            else:
+                # Locked card: report the preceding Mandala's 48-day progress so the modal & badge stay accurate
+                prev_m = mandalas[idx - 1] if idx > 0 else None
+                if prev_m:
+                    p_dur = prev_m.get('duration_days', 48) or 48
+                    p_elapsed = prev_m.get('own_days_elapsed', 0) if (prev_m.get('is_accessible') or prev_m.get('is_completed')) else 0
+                    m['days_elapsed'] = p_elapsed
+                    m['days_remaining'] = 0 if prev_m.get('is_completed') else max(0, p_dur - p_elapsed)
+                    m['prereq_title'] = prev_m.get('title')
+                    m['prereq_completed'] = bool(prev_m.get('is_completed'))
+                    m['prereq_stage_id'] = prev_m.get('stage_id')
+                    m['can_request_next'] = self.is_admin() or bool(
+                        (prev_m.get('is_accessible') or prev_m.get('is_completed'))
+                        and (prev_m.get('is_completed') or p_elapsed >= p_dur)
+                    )
+                else:
+                    m['days_elapsed'] = 0
+                    m['days_remaining'] = dur
+                    m['prereq_title'] = None
+                    m['prereq_completed'] = False
+                    m['prereq_stage_id'] = None
+                    m['can_request_next'] = self.is_admin()
+                m['can_submit_completion'] = False
 
         return mandalas
 
@@ -1053,23 +1183,25 @@ class StageAccessRequest(db.Model):
     reviewer = db.relationship('User', foreign_keys=[reviewed_by], backref='reviewed_requests')
     
     def get_stage_name(self):
-        """Get human-readable stage name"""
-        stage_names = {
-            1: 'Mandala 1',
-            2: 'Mandala 2',
-            3: 'Mandala 3',
-            4: 'Rudraksha 8 Mukhi',
-            5: 'Rudraksha 11 Mukhi',
-            6: 'Rudraksha 14 Mukhi',
-            7: 'Pratham Charana Diksha',
-            8: 'Dutiya Charana',
-            9: 'Tritiya Charana',
-            # Devi Mandala stages (Devi Padathi - Kamakhya Sadhana)
+        """Get human-readable stage name across all 7 Charanas, Devi Mandalas, and custom cards."""
+        devi_names = {
             101: 'Devi Mandala 1 (33 days)',
             102: 'Devi Mandala 2 (66 days)',
-            103: 'Devi Mandala 3 (99 days)'
+            103: 'Devi Mandala 3 (99 days)',
         }
-        return stage_names.get(self.stage_number, f'Stage {self.stage_number}')
+        if self.stage_number in devi_names:
+            return devi_names[self.stage_number]
+        if self.stage_number and self.stage_number > 1000:
+            cm = UserCustomMandala.query.get(self.stage_number - 1000)
+            if cm:
+                c_label = CHARANA_LABELS.get(cm.charana, (cm.charana or '').replace('_', ' ').title())
+                return f"{c_label} · {cm.title}"
+        pair = STAGE_ID_TO_CHARANA_MANDALA.get(self.stage_number)
+        if pair:
+            charana, m_num = pair
+            c_label = CHARANA_LABELS.get(charana, charana.replace('_', ' ').title())
+            return f"{c_label} · Mandala {m_num}"
+        return f'Stage {self.stage_number}'
     
     def __repr__(self):
         return f'<StageAccessRequest {self.user.username} - Stage {self.stage_number} - {self.status}>'

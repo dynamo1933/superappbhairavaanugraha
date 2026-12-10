@@ -46,7 +46,7 @@
         <a href="/" class="nav-item {% if active_page == 'home' %}is-active{% endif %}">Home</a>
         <a href="/jnana-samvada" class="nav-item nav-pill-super {% if active_page == 'jnana_samvada' %}is-active{% endif %}" title="Open Jnāna Samvāda Codex">☸ Jnāna Samvāda</a>
         <a href="/sadhana-paddhati" class="nav-item {% if active_page == 'sadhana' %}is-active{% endif %}">Sādhana Paddhati</a>
-        <a href="/mandala-sadhana" class="nav-item {% if active_page == 'mandala_vow' %}is-active{% endif %}">Mandala Vows</a>
+        {# <a href="/mandala-sadhana" class="nav-item {% if active_page == 'mandala_vow' %}is-active{% endif %}">Mandala Vows</a> #}
         <div class="nav-dropdown-wrap">
           <button type="button" class="nav-item nav-dropdown-btn {% if active_page in ['ashtami', 'resources', 'documents', 'guru_bhairava', 'vishesh_sadhana', 'prana_pratisthana'] %}is-active{% endif %}">
             <span>Resources</span>
@@ -311,7 +311,7 @@
       <li><a href="/">Home</a></li>
       <li><a href="/jnana-samvada" style="color:var(--gold-3)">☸ Jnāna Samvāda</a></li>
       <li><a href="/sadhana-paddhati">Sādhana Paddhati</a></li>
-      <li><a href="/mandala-sadhana">Mandala Vows</a></li>
+      {# <li><a href="/mandala-sadhana">Mandala Vows</a></li> #}
       <li class="drawer-dropdown-item">
         <button type="button" class="drawer-dropdown-toggle" onclick="this.parentElement.classList.toggle('is-open')">
           <span style="display:flex; align-items:center; gap:8px;">

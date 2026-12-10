@@ -1846,6 +1846,15 @@
         }
     }
 
+    async function parseAjaxJson(response) {
+        const raw = await response.text();
+        try {
+            return JSON.parse(raw);
+        } catch (e) {
+            throw new Error(`Server returned unexpected response (HTTP ${response.status}). Please refresh the page and try again.`);
+        }
+    }
+
     function executeUserAction(userId, action, notes) {
         const csrfToken = '{{ csrf_token() }}';
 
@@ -1853,6 +1862,8 @@
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
             },
             body: new URLSearchParams({
                 'user_id': userId,
@@ -1861,17 +1872,17 @@
                 'csrf_token': csrfToken
             })
         })
-            .then(response => response.json())
+            .then(parseAjaxJson)
             .then(data => {
                 if (data.success) {
                     showToast(data.message, 'success');
                     setTimeout(() => location.reload(), 1500);
                 } else {
-                    showToast('Error: ' + data.message, 'error');
+                    showToast('Error: ' + (data.message || 'Action could not be completed.'), 'error');
                 }
             })
             .catch(error => {
-                showToast('An error occurred. Please try again.', 'error');
+                showToast(error.message || 'An error occurred. Please try again.', 'error');
                 console.error('Error:', error);
             });
     }
@@ -1889,13 +1900,15 @@
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
             },
             body: new URLSearchParams({
                 'action': action,
                 'csrf_token': csrfToken
             })
         })
-            .then(response => response.json())
+            .then(parseAjaxJson)
             .then(data => {
                 if (data.success) {
                     showToast(data.message, 'success');
@@ -1908,7 +1921,7 @@
                         }, 300);
                     }
                 } else {
-                    showToast('Error: ' + data.message, 'error');
+                    showToast('Error: ' + (data.message || 'Stage request update failed.'), 'error');
                     if (btn) {
                         btn.disabled = false;
                         btn.innerHTML = action === 'approve' ? '<i class="fas fa-check"></i> Approve' : '<i class="fas fa-times"></i> Reject';
@@ -1916,7 +1929,7 @@
                 }
             })
             .catch(error => {
-                showToast('An error occurred. Please try again.', 'error');
+                showToast(error.message || 'An error occurred. Please try again.', 'error');
                 console.error('Error:', error);
                 if (btn) {
                     btn.disabled = false;
@@ -2036,6 +2049,8 @@
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
         },
         body: new URLSearchParams({
             'new_password': newPassword,
@@ -2043,7 +2058,7 @@
             'csrf_token': csrfToken
         })
     })
-        .then(response => response.json())
+        .then(parseAjaxJson)
         .then(data => {
             if (data.success) {
                 showToast(data.message, 'success');
@@ -2053,7 +2068,7 @@
             }
         })
         .catch(error => {
-            showToast('An error occurred. Please try again.', 'error');
+            showToast(error.message || 'An error occurred. Please try again.', 'error');
             console.error('Error:', error);
         })
         .finally(() => {
