@@ -954,8 +954,8 @@ def generate_user_report(report_type='full'):
         (8, 'Dutiya Charana', 'Diksha Phase', lambda u: u.dutiya_charana_access, lambda u: u.dutiya_charana_completed_at, lambda u: u.dutiya_charana_started_at),
         (9, 'Tritiya Charana', 'Diksha Phase', lambda u: u.tritiya_charana_access, lambda u: u.tritiya_charana_completed_at, lambda u: u.tritiya_charana_started_at),
         (101, 'Devi Mandala 1 (33d)', 'Devi Sadhana', lambda u: u.devi_mandala_1_access, lambda u: None, lambda u: None),
-        (102, 'Devi Mandala 2 (66d)', 'Devi Sadhana', lambda u: u.devi_mandala_2_access, lambda u: None, lambda u: None),
-        (103, 'Devi Mandala 3 (99d)', 'Devi Sadhana', lambda u: u.devi_mandala_3_access, lambda u: None, lambda u: None),
+        (102, 'Devi Mandala 2 (33d)', 'Devi Sadhana', lambda u: u.devi_mandala_2_access, lambda u: None, lambda u: None),
+        (103, 'Devi Mandala 3 (33d)', 'Devi Sadhana', lambda u: u.devi_mandala_3_access, lambda u: None, lambda u: None),
     ]
 
     stage_metrics = []
@@ -1679,7 +1679,7 @@ def request_devi_stage_access():
         db.session.add(new_request)
         db.session.commit()
         
-        mandala_days = {1: 33, 2: 66, 3: 99}
+        mandala_days = {1: 33, 2: 33, 3: 33}
         
         return jsonify({
             'success': True,

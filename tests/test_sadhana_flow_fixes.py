@@ -290,6 +290,26 @@ class TestSadhanaFlowFixes(unittest.TestCase):
         self.assertIn('PHASE III · SUPREME UNION', p_html)
         self.assertNotIn('PHASE IV · SUPREME UNION', p_html)
 
+    def test_06_devi_mandalas_are_33_days_each(self):
+        """Devi Mandala 1, 2, and 3 must all be 33 days across backend stages, labels, and templates."""
+        self.assertEqual(StageAccessRequest(stage_number=101).get_stage_name(), 'Devi Mandala 1 (33 days)')
+        self.assertEqual(StageAccessRequest(stage_number=102).get_stage_name(), 'Devi Mandala 2 (33 days)')
+        self.assertEqual(StageAccessRequest(stage_number=103).get_stage_name(), 'Devi Mandala 3 (33 days)')
+
+        self._login_as(self.admin)
+        p_html = self.client.get('/sadhana-paddhati').get_data(as_text=True)
+        self.assertIn('3 Devi Mandalas · 33 Days Each (99 Days Total)', p_html)
+        self.assertNotIn('66 Days', p_html)
+        self.assertNotIn('198 Days', p_html)
+
+        for st_num in (1, 2, 3):
+            res = self.client.get(f'/devi-stage/{st_num}')
+            self.assertEqual(res.status_code, 200)
+            html = res.get_data(as_text=True)
+            self.assertIn('33 Days', html)
+            self.assertNotIn('66 days', html.lower())
+            self.assertNotIn('99 days', html.lower())
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

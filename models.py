@@ -1186,8 +1186,8 @@ class StageAccessRequest(db.Model):
         """Get human-readable stage name across all 7 Charanas, Devi Mandalas, and custom cards."""
         devi_names = {
             101: 'Devi Mandala 1 (33 days)',
-            102: 'Devi Mandala 2 (66 days)',
-            103: 'Devi Mandala 3 (99 days)',
+            102: 'Devi Mandala 2 (33 days)',
+            103: 'Devi Mandala 3 (33 days)',
         }
         if self.stage_number in devi_names:
             return devi_names[self.stage_number]

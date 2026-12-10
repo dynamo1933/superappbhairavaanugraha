@@ -1224,8 +1224,8 @@ def devi_stage_page(stage_num):
 
     stage_data = {
         1: {'name': 'Mandala 1', 'days': 33, 'description': 'Begin your sacred journey with Maa Kamakhya - 33 days of devotion', 'icon': '🌸'},
-        2: {'name': 'Mandala 2', 'days': 66, 'description': 'Deepen your connection with the Divine Feminine - 66 days of practice', 'icon': '🌺'},
-        3: {'name': 'Mandala 3', 'days': 99, 'description': 'Complete transformation through 99 days of sacred sadhana', 'icon': '💮'}
+        2: {'name': 'Mandala 2', 'days': 33, 'description': 'Deepen your connection with the Divine Feminine - 33 days of practice', 'icon': '🌺'},
+        3: {'name': 'Mandala 3', 'days': 33, 'description': 'Complete transformation through 33 days of sacred sadhana', 'icon': '💮'}
     }
     current_stage_data = stage_data.get(stage_num, {})
     return render_template(
