@@ -914,10 +914,14 @@ function requestDeviMandalaAccess(mandalaNum) {
     
     fetch('{{ url_for("auth.request_devi_stage_access") }}', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+        },
         body: new URLSearchParams({ 'mandala_number': mandalaNum, 'csrf_token': csrfToken })
     })
-    .then(response => response.json())
+    .then(window.parseAjaxJson)
     .then(data => {
         if (data.success) {
             showNotification(data.message || `Request sent for Mandala ${mandalaNum}`, 'success');

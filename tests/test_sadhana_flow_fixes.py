@@ -10,6 +10,9 @@ from models import (
     UserCustomMandala,
     MandalaAttempt,
     StageAccessRequest,
+    CharanaSubmission,
+    MandalaSadhanaRegistration,
+    AppNotification,
 )
 
 
@@ -28,6 +31,9 @@ class TestSadhanaFlowFixes(unittest.TestCase):
     def tearDown(self):
         try:
             for uid in self.created_user_ids:
+                AppNotification.query.filter_by(user_id=uid).delete()
+                MandalaSadhanaRegistration.query.filter_by(user_id=uid).delete()
+                CharanaSubmission.query.filter_by(user_id=uid).delete()
                 StageAccessRequest.query.filter_by(user_id=uid).delete()
                 MandalaAttempt.query.filter_by(user_id=uid).delete()
                 UserCustomMandala.query.filter_by(user_id=uid).delete()
@@ -224,6 +230,14 @@ class TestSadhanaFlowFixes(unittest.TestCase):
         admin_html = admin_res.get_data(as_text=True)
         admin_csrf = re.search(r"const csrfToken = '([^']+)';", admin_html).group(1)
 
+        acust = admin_client.post(
+            f'/auth/admin/approve_stage_request/{req_cust.id}',
+            data={'action': 'approve', 'csrf_token': admin_csrf},
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(acust.status_code, 200, acust.get_data(as_text=True))
+        self.assertTrue(acust.get_json()['success'])
+
         a72 = admin_client.post(
             f'/auth/admin/approve_stage_request/{req72.id}',
             data={'action': 'approve', 'csrf_token': admin_csrf},
@@ -231,15 +245,6 @@ class TestSadhanaFlowFixes(unittest.TestCase):
         )
         self.assertEqual(a72.status_code, 200, a72.get_data(as_text=True))
         self.assertTrue(a72.get_json()['success'])
-
-        acust = admin_client.post(
-            f'/auth/admin/approve_stage_request/{req_cust.id}',
-            data={'action': 'approve', 'csrf_token': admin_csrf},
-            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
-        )
-        self.assertEqual(acust.status_code, 200, acust.get_data(as_text=True))
-        self.assertEqual(acust.status_code, 200)
-        self.assertTrue(acust.get_json()['success'])
 
         seeker.clear_journey_cache()
         self.assertTrue(seeker.has_mandala_access(72), 'Stage 72 must now be unlocked for seeker')
@@ -309,6 +314,343 @@ class TestSadhanaFlowFixes(unittest.TestCase):
             self.assertIn('33 Days', html)
             self.assertNotIn('66 days', html.lower())
             self.assertNotIn('99 days', html.lower())
+
+    def test_07_js_fixes_routes_dom_and_safe_data_attributes(self):
+        """Verify missing API endpoints, donations test DOM containers, and safe data-* sidebar buttons."""
+        seeker = self._make_user(approved=True)
+        seeker.phone = '+91 9876500000'
+        db.session.commit()
+
+        self._login_as(self.admin)
+
+        # 1. /admin/api/user-details/<id>
+        u_res = self.client.get(f'/admin/api/user-details/{seeker.id}')
+        self.assertEqual(u_res.status_code, 200)
+        u_data = u_res.get_json()
+        self.assertEqual(u_data['email'], seeker.email)
+        self.assertEqual(u_data['phone'], '+91 9876500000')
+
+        # 2. /api/network-info
+        n_res = self.client.get('/api/network-info')
+        self.assertEqual(n_res.status_code, 200)
+        n_data = n_res.get_json()
+        self.assertEqual(n_data['status'], 'running')
+        self.assertIn('url', n_data)
+
+        # 3. /admin/donations has sheets-test-results and sheets-test-content
+        d_html = self.client.get('/admin/donations').get_data(as_text=True)
+        self.assertIn('id="sheets-test-results"', d_html)
+        self.assertIn('id="sheets-test-content"', d_html)
+
+        # 4. /auth/admin/users uses data-* delegation (no raw tojson in onclick="...")
+        au_html = self.client.get('/auth/admin/users').get_data(as_text=True)
+        self.assertNotRegex(au_html, r'onclick="[^"]*\|tojson')
+        self.assertIn('btn-review-charana', au_html)
+        self.assertIn('btn-reply-query', au_html)
+
+    def test_08_admin_bypass_auto_completes_all_preceding_mandalas_and_charanas(self):
+        """Admin bypass to a later Charana or Mandala marks all preceding stages completed (single active trend)."""
+        seeker = self._make_user(approved=True)
+        old_attempt = MandalaAttempt(
+            user_id=seeker.id,
+            charana='purva',
+            mandala_number=1,
+            attempt_number=1,
+            status='in_progress',
+            started_at=datetime.utcnow() - timedelta(days=5),
+        )
+        pending_req = StageAccessRequest(
+            user_id=seeker.id,
+            stage_number=2,
+            status='pending',
+            notes='Waiting for M2',
+        )
+        db.session.add(old_attempt)
+        db.session.add(pending_req)
+        db.session.commit()
+
+        from flask import g
+        g.pop('_login_user', None)
+        g.pop('csrf_token', None)
+        admin_client = self.app.test_client()
+        with admin_client.session_transaction() as sess:
+            sess['_user_id'] = str(self.admin.id)
+            sess['_fresh'] = True
+        admin_html = admin_client.get(f'/auth/admin/users/{seeker.id}').get_data(as_text=True)
+        admin_csrf = re.search(r"const csrfToken = '([^']+)';", admin_html).group(1)
+
+        # 1. Bypass directly to 'dutiya' via /unlock-charana
+        u_res = admin_client.post(
+            f'/auth/admin/user/{seeker.id}/unlock-charana',
+            json={'charana': 'dutiya'},
+            headers={'X-CSRFToken': admin_csrf, 'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertEqual(u_res.status_code, 200, u_res.get_data(as_text=True))
+        self.assertTrue(u_res.get_json()['success'])
+
+        db.session.expire_all()
+        seeker = User.query.get(seeker.id)
+        seeker.clear_journey_cache()
+
+        # Single active trend must be 'dutiya'
+        self.assertEqual(seeker.get_current_charana(), 'dutiya')
+
+        # All preceding Charanas & Mandalas must be completed
+        for prev_ch in ('purva', 'pratham', 'rudraksha_8', 'rudraksha_11'):
+            mandalas = seeker.get_charana_mandalas(prev_ch)
+            for m in mandalas:
+                self.assertTrue(m['is_accessible'], f'{prev_ch} M{m["mandala_number"]} must be accessible')
+                self.assertTrue(m['is_completed'], f'{prev_ch} M{m["mandala_number"]} must be auto-completed')
+            sub = CharanaSubmission.query.filter_by(user_id=seeker.id, charana=prev_ch).first()
+            self.assertIsNotNone(sub, f'{prev_ch} must have an approved CharanaSubmission')
+            self.assertEqual(sub.status, 'approved')
+
+        # Prior attempt & pending stage request must no longer remain active/pending
+        db.session.refresh(old_attempt)
+        self.assertEqual(old_attempt.status, 'completed')
+        db.session.refresh(pending_req)
+        self.assertEqual(pending_req.status, 'approved')
+
+        # Only M1 of dutiya should be open & active
+        dutiya_mandalas = seeker.get_charana_mandalas('dutiya')
+        self.assertTrue(dutiya_mandalas[0]['is_accessible'])
+        self.assertFalse(dutiya_mandalas[0]['is_completed'])
+        self.assertFalse(dutiya_mandalas[1]['is_accessible'])
+        self.assertFalse(dutiya_mandalas[2]['is_accessible'])
+
+        # 2. Bypass directly to dutiya Mandala 3 via /toggle-mandala -> M1 & M2 auto-complete
+        t_res = admin_client.post(
+            f'/auth/admin/user/{seeker.id}/toggle-mandala',
+            json={'charana': 'dutiya', 'mandala_number': 3, 'grant': True},
+            headers={'X-CSRFToken': admin_csrf, 'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertEqual(t_res.status_code, 200, t_res.get_data(as_text=True))
+        self.assertTrue(t_res.get_json()['success'])
+
+        db.session.expire_all()
+        seeker = User.query.get(seeker.id)
+        seeker.clear_journey_cache()
+        dutiya_after = seeker.get_charana_mandalas('dutiya')
+        self.assertTrue(dutiya_after[0]['is_completed'])
+        self.assertTrue(dutiya_after[1]['is_completed'])
+        self.assertTrue(dutiya_after[2]['is_accessible'])
+        self.assertFalse(dutiya_after[2]['is_completed'])
+        in_prog_attempts = MandalaAttempt.query.filter_by(user_id=seeker.id, status='in_progress').all()
+        self.assertEqual([(a.charana, a.mandala_number) for a in in_prog_attempts], [('dutiya', 3)])
+
+        # 3. Verify bulk stage-access bypass also auto-completes all earlier Charanas
+        seeker2 = self._make_user(approved=True)
+        sa_res = admin_client.post(
+            f'/auth/admin/user/{seeker2.id}/stage-access',
+            data={'csrf_token': admin_csrf, 'tritiya_charana_access': 'on'},
+            follow_redirects=False,
+        )
+        self.assertEqual(sa_res.status_code, 302)
+        db.session.expire_all()
+        seeker2 = User.query.get(seeker2.id)
+        seeker2.clear_journey_cache()
+        self.assertEqual(seeker2.get_current_charana(), 'tritiya')
+        for prev_ch in ('purva', 'pratham', 'rudraksha_8', 'rudraksha_11', 'dutiya', 'rudraksha_14'):
+            for m in seeker2.get_charana_mandalas(prev_ch):
+                self.assertTrue(m['is_completed'], f'stage-access bypass should complete {prev_ch} M{m["mandala_number"]}')
+
+    def test_09_mandala_vow_restricted_to_current_charana_and_ashtami(self):
+        """Mandala Vow UI & endpoints allow ONLY current active Charana + Ashtami Sadhana."""
+        seeker = self._make_user(approved=True)
+        m1_start = datetime.utcnow() - timedelta(days=7)
+        seeker.mandala_1_started_at = m1_start
+        db.session.commit()
+
+        from flask import g
+        g.pop('_login_user', None)
+        g.pop('csrf_token', None)
+        self._login_as(seeker)
+
+        # 1. GET /mandala-sadhana while on 'purva' shows ONLY Choose, Purva Charana, Ashtami Sadhana
+        get_res = self.client.get('/mandala-sadhana')
+        self.assertEqual(get_res.status_code, 200)
+        html = get_res.get_data(as_text=True)
+        select_match = re.search(r'<select[^>]*name="sadhana_type"[^>]*>(.*?)</select>', html, re.S)
+        self.assertIsNotNone(select_match)
+        options_html = select_match.group(1)
+        option_vals = re.findall(r'<option[^>]*value="([^"]*)"', options_html)
+        self.assertEqual(option_vals, ['', 'Purva Charaṇa', 'Aṣṭamī Sādhana'])
+        self.assertNotIn('Prathama Charaṇa', options_html)
+        self.assertNotIn('Dvitīya Charaṇa', options_html)
+        self.assertNotIn('Tṛtīya Charaṇa', options_html)
+        self.assertNotIn('Rudrākṣa Anugraha Sādhana', options_html)
+
+        # Querying another charana normalizes back to current 'purva'
+        tampered_get = self.client.get('/mandala-sadhana?charana=tritiya&mandala=3').get_data(as_text=True)
+        self.assertIn('name="charana" type="hidden" value="purva"', tampered_get)
+
+        csrf_token = re.search(r'<meta name="csrf-token" content="([^"]+)"', html).group(1)
+
+        # 2. Form POST with disallowed Charana stream or tampered charana is blocked
+        bad_stream_post = self.client.post(
+            '/mandala-sadhana',
+            data={
+                'csrf_token': csrf_token,
+                'charana': 'purva',
+                'mandala_number': '1',
+                'email': seeker.email,
+                'full_name': seeker.full_name,
+                'sadhana_type': 'Tṛtīya Charaṇa',
+                'sadhana_start_date': datetime.utcnow().strftime('%Y-%m-%d'),
+                'mandala_48_commitment': 'Yes',
+                'mandala_144_commitment': 'No',
+                'commitment_text': 'Trying to submit a vow for another Charana.',
+            },
+        )
+        self.assertEqual(bad_stream_post.status_code, 200)
+        self.assertEqual(MandalaSadhanaRegistration.query.filter_by(user_id=seeker.id).count(), 0)
+
+        bad_charana_post = self.client.post(
+            '/mandala-sadhana',
+            data={
+                'csrf_token': csrf_token,
+                'charana': 'tritiya',
+                'mandala_number': '1',
+                'email': seeker.email,
+                'full_name': seeker.full_name,
+                'sadhana_type': 'Purva Charaṇa',
+                'sadhana_start_date': datetime.utcnow().strftime('%Y-%m-%d'),
+                'mandala_48_commitment': 'Yes',
+                'mandala_144_commitment': 'No',
+                'commitment_text': 'Trying to spoof hidden charana field.',
+            },
+        )
+        self.assertEqual(bad_charana_post.status_code, 403)
+        self.assertEqual(MandalaSadhanaRegistration.query.filter_by(user_id=seeker.id).count(), 0)
+
+        # 3. API POST rejects wrong charana, locked mandala, or mismatched sadhana_type
+        api_headers = {'X-CSRFToken': csrf_token, 'X-Requested-With': 'XMLHttpRequest'}
+        r_wrong_ch = self.client.post(
+            '/api/mandala-sadhana',
+            json={'charana': 'tritiya', 'mandala_number': 1, 'sadhana_type': 'Tṛtīya Charaṇa', 'commitment_text': 'Attempt on locked Charana.'},
+            headers=api_headers,
+        )
+        self.assertEqual(r_wrong_ch.status_code, 403)
+
+        r_locked_m = self.client.post(
+            '/api/mandala-sadhana',
+            json={'charana': 'purva', 'mandala_number': 2, 'sadhana_type': 'Purva Charaṇa', 'commitment_text': 'Attempt on locked M2.'},
+            headers=api_headers,
+        )
+        self.assertEqual(r_locked_m.status_code, 403)
+
+        r_wrong_type = self.client.post(
+            '/api/mandala-sadhana',
+            json={'charana': 'purva', 'mandala_number': 1, 'sadhana_type': 'Prathama Charaṇa', 'commitment_text': 'Attempt with wrong stream label.'},
+            headers=api_headers,
+        )
+        self.assertEqual(r_wrong_type.status_code, 400)
+
+        # 4. API POST succeeds for current Charana AND Ashtami Sadhana (without resetting M1 clock)
+        r_ok_curr = self.client.post(
+            '/api/mandala-sadhana',
+            json={'charana': 'purva', 'mandala_number': 1, 'sadhana_type': 'Purva Charaṇa', 'commitment_text': 'Devoted daily practice for Purva M1.'},
+            headers=api_headers,
+        )
+        self.assertEqual(r_ok_curr.status_code, 200, r_ok_curr.get_data(as_text=True))
+
+        # Restore M1 started_at to 7 days ago, then submit Ashtami Sadhana vow -> clock must stay intact
+        seeker_ref = User.query.get(seeker.id)
+        seeker_ref.mandala_1_started_at = m1_start
+        db.session.commit()
+
+        r_ok_ashtami = self.client.post(
+            '/api/mandala-sadhana',
+            json={'sadhana_type': 'Aṣṭamī Sādhana', 'commitment_text': 'Observing Krishna Paksha Ashtami austerity.'},
+            headers=api_headers,
+        )
+        self.assertEqual(r_ok_ashtami.status_code, 200, r_ok_ashtami.get_data(as_text=True))
+        db.session.refresh(seeker_ref)
+        self.assertEqual(seeker_ref.mandala_1_started_at.date(), m1_start.date())
+
+        # 5. Bypass seeker to 'rudraksha_8' -> vow dropdown updates to Rudraksha + Ashtami only
+        g.pop('_login_user', None)
+        g.pop('csrf_token', None)
+        admin_client = self.app.test_client()
+        with admin_client.session_transaction() as sess:
+            sess['_user_id'] = str(self.admin.id)
+            sess['_fresh'] = True
+        admin_html = admin_client.get(f'/auth/admin/users/{seeker.id}').get_data(as_text=True)
+        admin_csrf = re.search(r"const csrfToken = '([^']+)';", admin_html).group(1)
+        u_r8 = admin_client.post(
+            f'/auth/admin/user/{seeker.id}/unlock-charana',
+            json={'charana': 'rudraksha_8'},
+            headers={'X-CSRFToken': admin_csrf, 'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertEqual(u_r8.status_code, 200, u_r8.get_data(as_text=True))
+        self.assertTrue(u_r8.get_json()['success'])
+
+        db.session.expire_all()
+        seeker_ref = User.query.get(seeker.id)
+        seeker_ref.clear_journey_cache()
+        self.assertEqual(seeker_ref.get_current_charana(), 'rudraksha_8')
+
+        g.pop('_login_user', None)
+        g.pop('csrf_token', None)
+        self._login_as(seeker_ref)
+        r8_html = self.client.get('/mandala-sadhana').get_data(as_text=True)
+        r8_select = re.search(r'<select[^>]*name="sadhana_type"[^>]*>(.*?)</select>', r8_html, re.S).group(1)
+        r8_vals = re.findall(r'<option[^>]*value="([^"]*)"', r8_select)
+        self.assertEqual(r8_vals, ['', 'Rudrākṣa Anugraha Sādhana', 'Aṣṭamī Sādhana'])
+        self.assertIn('8 Mukhi Rudraksha Diksha', r8_select)
+        self.assertNotIn('Purva Charaṇa', r8_select)
+
+    def test_10_add_mandala_restricted_to_active_charana(self):
+        """Admin Add Mandala button, modal dropdown, and API restrict to the devotee's current active Charana."""
+        seeker = self._make_user(approved=True)
+        self._login_as(self.admin)
+
+        # 1. Seeker active in 'purva' -> modal select & Add Mandala button restricted to 'purva'
+        res_purva = self.client.get(f'/sadhana-paddhati?user_id={seeker.id}')
+        self.assertEqual(res_purva.status_code, 200)
+        html_purva = res_purva.get_data(as_text=True)
+
+        sel_purva = re.search(r'<select id="custom-charana"[^>]*>(.*?)</select>', html_purva, re.S).group(1)
+        opts_purva = re.findall(r'<option value="([^"]+)"', sel_purva)
+        self.assertEqual(opts_purva, ['purva'])
+        self.assertIn("openAddMandalaModal('purva')", html_purva)
+        self.assertNotIn("openAddMandalaModal('pratham')", html_purva)
+        self.assertNotIn("openAddMandalaModal('dutiya')", html_purva)
+
+        # 2. Bypass seeker to 'dutiya' -> only 'dutiya' has Add Mandala & modal dropdown option
+        admin_csrf = re.search(r'<meta name="csrf-token" content="([^"]+)"', html_purva).group(1)
+        u_res = self.client.post(
+            f'/auth/admin/user/{seeker.id}/unlock-charana',
+            json={'charana': 'dutiya'},
+            headers={'X-CSRFToken': admin_csrf, 'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertEqual(u_res.status_code, 200)
+
+        res_dutiya = self.client.get(f'/sadhana-paddhati?user_id={seeker.id}')
+        self.assertEqual(res_dutiya.status_code, 200)
+        html_dutiya = res_dutiya.get_data(as_text=True)
+
+        sel_dutiya = re.search(r'<select id="custom-charana"[^>]*>(.*?)</select>', html_dutiya, re.S).group(1)
+        opts_dutiya = re.findall(r'<option value="([^"]+)"', sel_dutiya)
+        self.assertEqual(opts_dutiya, ['dutiya'])
+        self.assertIn("openAddMandalaModal('dutiya')", html_dutiya)
+        self.assertNotIn("openAddMandalaModal('purva')", html_dutiya)
+        self.assertNotIn("openAddMandalaModal('pratham')", html_dutiya)
+
+        # 3. Backend /add-mandala rejects another Charana (400) and allows current 'dutiya' (200)
+        bad_add = self.client.post(
+            f'/admin/user/{seeker.id}/add-mandala',
+            json={'charana': 'purva', 'mandala_number': 4, 'title': 'Out-of-Stage Mandala', 'duration_days': 48},
+        )
+        self.assertEqual(bad_add.status_code, 400)
+        self.assertFalse(bad_add.get_json()['success'])
+
+        ok_add = self.client.post(
+            f'/admin/user/{seeker.id}/add-mandala',
+            json={'charana': 'dutiya', 'mandala_number': 4, 'title': 'Dutiya Extra Mandala', 'duration_days': 48, 'is_accessible': False},
+        )
+        self.assertEqual(ok_add.status_code, 200, ok_add.get_data(as_text=True))
+        self.assertTrue(ok_add.get_json()['success'])
 
 
 if __name__ == '__main__':

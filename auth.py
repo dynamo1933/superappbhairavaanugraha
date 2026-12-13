@@ -7,7 +7,7 @@ from models import (
     ChatMessage, PasswordResetRequest, UserCustomMandala,
     MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification,
     STAGE_ID_TO_CHARANA_MANDALA, CHARANA_LABELS,
-    grant_mandala_access_and_start, unlock_next_mandala_sequentially,
+    grant_mandala_access_and_start, unlock_next_mandala_sequentially, complete_preceding_progress,
 )
 from forms import (
     LoginForm, RegistrationForm, AdminApprovalForm, UserSearchForm,
@@ -488,7 +488,20 @@ def update_stage_access(user_id):
 
     user = User.query.get_or_404(user_id)
 
-    # Get stage access updates from form (Bhairava stages 1-6)
+    # Capture previous flags to detect newly granted bypass stages
+    ordered_bhairava_fields = [
+        ('mandala_2_access', 'purva', 2),
+        ('mandala_3_access', 'purva', 3),
+        ('pratham_charana_diksha_access', 'pratham', 1),
+        ('rudraksha_8_mukhi_access', 'rudraksha_8', 1),
+        ('rudraksha_11_mukhi_access', 'rudraksha_11', 1),
+        ('dutiya_charana_access', 'dutiya', 1),
+        ('rudraksha_14_mukhi_access', 'rudraksha_14', 1),
+        ('tritiya_charana_access', 'tritiya', 1),
+    ]
+    prev_flags = {col: bool(getattr(user, col, False)) for col, _, _ in ordered_bhairava_fields}
+
+    # Get stage access updates from form
     mandala_2_access = request.form.get('mandala_2_access') == 'on'
     mandala_3_access = request.form.get('mandala_3_access') == 'on'
     rudraksha_8_mukhi_access = request.form.get('rudraksha_8_mukhi_access') == 'on'
@@ -516,10 +529,21 @@ def update_stage_access(user_id):
     user.devi_mandala_2_access = devi_mandala_2_access
     user.devi_mandala_3_access = devi_mandala_3_access
 
-    # Check if user should start the next available stage
-    next_stage = user.get_next_required_stage()
-    if next_stage and not getattr(user, f'mandala_{next_stage}_started_at' if next_stage <= 3 else f'rudraksha_{5 if next_stage == 4 else 11 if next_stage == 5 else 14}_mukhi_started_at', None):
-        user.start_stage(next_stage)
+    # Auto-complete all preceding Mandalas & Charanas for the highest newly granted bypass
+    highest_newly_granted = None
+    for col, c_key, m_num in ordered_bhairava_fields:
+        if bool(getattr(user, col, False)) and not prev_flags.get(col, False):
+            highest_newly_granted = (c_key, m_num)
+
+    now = datetime.utcnow()
+    if highest_newly_granted:
+        h_c, h_m = highest_newly_granted
+        complete_preceding_progress(user, h_c, h_m, now=now, admin_id=current_user.id)
+        grant_mandala_access_and_start(user, h_c, h_m, now=now, created_by=current_user.id)
+    else:
+        next_stage = user.get_next_required_stage()
+        if next_stage and not getattr(user, f'mandala_{next_stage}_started_at' if next_stage <= 3 else f'rudraksha_{8 if next_stage == 4 else 11 if next_stage == 5 else 14}_mukhi_started_at', None):
+            user.start_stage(next_stage)
 
     db.session.commit()
 
@@ -1721,9 +1745,11 @@ def approve_stage_request(request_id):
                 cm = UserCustomMandala.query.get(st_num - 1000)
                 if not cm or cm.user_id != user.id:
                     return jsonify({'success': False, 'message': 'Requested custom mandala was not found.'}), 404
+                complete_preceding_progress(user, cm.charana, cm.mandala_number, now=now, admin_id=current_user.id)
                 grant_mandala_access_and_start(user, cm.charana, cm.mandala_number, now=now, created_by=current_user.id)
             elif st_num in STAGE_ID_TO_CHARANA_MANDALA:
                 c_key, m_num = STAGE_ID_TO_CHARANA_MANDALA[st_num]
+                complete_preceding_progress(user, c_key, m_num, now=now, admin_id=current_user.id)
                 grant_mandala_access_and_start(user, c_key, m_num, now=now, created_by=current_user.id)
             else:
                 return jsonify({'success': False, 'message': f'Unsupported stage identifier ({st_num}).'}), 400
@@ -1853,10 +1879,22 @@ def admin_add_mandala(user_id):
         if not title:
             return jsonify({'success': False, 'message': 'Mandala title is required'}), 400
 
+        if not user.is_admin():
+            active_charana = user.get_current_charana()
+            if charana != active_charana:
+                return jsonify({
+                    'success': False,
+                    'message': f"Custom Mandalas can only be added to this devotee's current active Charaṇa ({active_charana})."
+                }), 400
+
         # Auto-compute next mandala number in this charana
         existing_mandalas = user.get_charana_mandalas(charana)
         max_num = max([m['mandala_number'] for m in existing_mandalas] + [3])
         next_num = int(data.get('mandala_number') or (max_num + 1))
+
+        now = datetime.utcnow()
+        if is_accessible:
+            complete_preceding_progress(user, charana, next_num, now=now, admin_id=current_user.id)
 
         mandala = UserCustomMandala(
             user_id=user.id,
@@ -1866,7 +1904,7 @@ def admin_add_mandala(user_id):
             duration_days=duration_days,
             essence=essence or f'{charana.title()} Charan Extra Mandala Sadhana',
             is_accessible=is_accessible,
-            started_at=datetime.utcnow() if is_accessible else None,
+            started_at=now if is_accessible else None,
             created_by=current_user.id
         )
         db.session.add(mandala)
@@ -1917,6 +1955,7 @@ def admin_toggle_mandala(user_id):
 
         now = datetime.utcnow()
         if grant_access:
+            complete_preceding_progress(user, charana, mandala_number, now=now, admin_id=current_user.id)
             grant_mandala_access_and_start(user, charana, mandala_number, now=now, created_by=current_user.id)
         else:
             if charana == 'purva':
@@ -2151,6 +2190,7 @@ def admin_unlock_charana(user_id):
         if charana not in access_map:
             return jsonify({'success': False, 'message': 'Invalid Charana key.'}), 400
 
+        complete_preceding_progress(user, charana, 1, now=now, admin_id=current_user.id)
         grant_mandala_access_and_start(user, charana, 1, now=now, created_by=current_user.id)
 
         db.session.commit()

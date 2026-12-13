@@ -1973,7 +1973,7 @@
           {% endfor %}
         </select>
       </form>
-      <button type="button" class="btn-admin-add-card" onclick="openAddMandalaModal('purva')">
+      <button type="button" class="btn-admin-add-card" onclick="openAddMandalaModal('{{ target_active_charana or "purva" }}')">
         <i class="fas fa-plus-circle"></i> Add Custom Mandala
       </button>
       <a href="/auth/admin/users/{{ target_user.id }}" class="btn-outline" style="font-size:0.85rem; padding:0.5rem 0.9rem; text-decoration:none;">
@@ -2106,7 +2106,7 @@
                 <i class="fas fa-seedling"></i>
               </div>
               <span class="phase-header-title">Phase I · Purva Charan</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'purva') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('purva')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -2212,7 +2212,7 @@
                 <i class="fas fa-gem"></i>
               </div>
               <span class="phase-header-title">Pratham Charana Diksha</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'pratham') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('pratham')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -2318,7 +2318,7 @@
                 <i class="fas fa-shield-alt"></i>
               </div>
               <span class="phase-header-title">8 Mukhi Rudraksha Diksha · Ashta Murti Bhairava</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'rudraksha_8') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('rudraksha_8')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -2424,7 +2424,7 @@
                 <i class="fas fa-bolt"></i>
               </div>
               <span class="phase-header-title">11 Mukhi Rudraksha Diksha · Ekadasha Rudra Shield</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'rudraksha_11') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('rudraksha_11')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -2534,7 +2534,7 @@
                 <i class="fas fa-mountain"></i>
               </div>
               <span class="phase-header-title">Dutiya Charana · Deep Antar-Sadhana</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'dutiya') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('dutiya')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -2640,7 +2640,7 @@
                 <i class="fas fa-eye"></i>
               </div>
               <span class="phase-header-title">14 Mukhi Rudraksha Diksha · Deva Mani Gateway</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'rudraksha_14') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('rudraksha_14')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -2746,7 +2746,7 @@
                 <i class="fas fa-flag-checkered"></i>
               </div>
               <span class="phase-header-title">Tritiya Charana · Purna Samadhi &amp; Supreme Union</span>
-              {% if is_admin %}
+              {% if is_admin and (not target_active_charana or target_active_charana == 'tritiya') %}
               <button type="button" class="phase-add-mandala-btn" onclick="openAddMandalaModal('tritiya')">
                 <i class="fas fa-plus"></i> Add Mandala
               </button>
@@ -3219,13 +3219,20 @@
       <div class="form-group">
         <label for="custom-charana">Target Charana</label>
         <select id="custom-charana" class="form-select" required onchange="handleCharanaSelectChange(this.value)">
-          <option value="purva">Purva Charan (Foundation)</option>
-          <option value="pratham">Pratham Charana Diksha</option>
-          <option value="rudraksha_8">8 Mukhi Rudraksha Diksha</option>
-          <option value="rudraksha_11">11 Mukhi Rudraksha Diksha</option>
-          <option value="dutiya">Dutiya Charana (Antar-Sadhana)</option>
-          <option value="rudraksha_14">14 Mukhi Rudraksha Diksha</option>
-          <option value="tritiya">Tritiya Charana (Supreme Union)</option>
+          {% set add_charana_options = [
+            ('purva', 'Purva Charan (Foundation)'),
+            ('pratham', 'Pratham Charana Diksha'),
+            ('rudraksha_8', '8 Mukhi Rudraksha Diksha'),
+            ('rudraksha_11', '11 Mukhi Rudraksha Diksha'),
+            ('dutiya', 'Dutiya Charana (Antar-Sadhana)'),
+            ('rudraksha_14', '14 Mukhi Rudraksha Diksha'),
+            ('tritiya', 'Tritiya Charana (Supreme Union)')
+          ] %}
+          {% for opt_val, opt_label in add_charana_options %}
+            {% if not target_active_charana or target_active_charana == opt_val %}
+            <option value="{{ opt_val }}">{{ opt_label }}</option>
+            {% endif %}
+          {% endfor %}
         </select>
       </div>
       <div class="form-row">
@@ -3425,18 +3432,20 @@
       btnElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting Request...';
     }
 
-    const endpoint = stageId >= 100 ? '/auth/request-devi-stage-access' : '/auth/request-stage-access';
-    const payload = stageId >= 100 ? { mandala_number: stageId - 100 } : { stage_number: stageId };
+    const endpoint = (stageId >= 100 && stageId < 1000) ? '/auth/request-devi-stage-access' : '/auth/request-stage-access';
+    const payload = (stageId >= 100 && stageId < 1000) ? { mandala_number: stageId - 100 } : { stage_number: stageId };
 
     fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json',
         'X-CSRFToken': csrfToken
       },
       body: JSON.stringify(payload)
     })
-    .then(res => res.json())
+    .then(window.parseAjaxJson)
     .then(data => {
       if (data.success) {
         alert('🔱 Sacred Request Submitted!\n\n' + (data.message || 'Your access request has been sent to the Gurukula Administration for review.'));
@@ -3796,10 +3805,16 @@
       console.error('add-mandala-modal not found in DOM');
       return;
     }
-    const activeCharana = charana || 'purva';
+    let activeCharana = charana || '{{ target_active_charana or "purva" }}';
     const charanaSelect = document.getElementById('custom-charana');
     if (charanaSelect) {
-      charanaSelect.value = activeCharana;
+      const hasOpt = Array.from(charanaSelect.options).some(o => o.value === activeCharana);
+      if (hasOpt) {
+        charanaSelect.value = activeCharana;
+      } else if (charanaSelect.options.length > 0) {
+        activeCharana = charanaSelect.options[0].value;
+        charanaSelect.value = activeCharana;
+      }
     }
     handleCharanaSelectChange(activeCharana);
 
@@ -4017,16 +4032,21 @@
     if (btn) btn.disabled = true;
     fetch('/api/sadhana/mandala/complete', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json',
+        'X-CSRFToken': csrf
+      },
       body: JSON.stringify({
         charana: document.getElementById('comp-charana').value,
         mandala_number: parseInt(document.getElementById('comp-mandala-num').value, 10),
         experience_text: document.getElementById('comp-experience').value
       })
-    }).then(r => r.json()).then(d => {
+    }).then(window.parseAjaxJson).then(d => {
       if (d.success) { alert('🔱 ' + d.message); window.location.reload(); }
       else { alert(d.error || 'Could not complete Mandala.'); if (btn) btn.disabled = false; }
-    }).catch(() => { alert('Network error.'); if (btn) btn.disabled = false; });
+    }).catch(err => { alert(err.message || 'Network error.'); if (btn) btn.disabled = false; });
   };
 
   window.openReinitiateMandalaModal = function(charana, mandalaNum) {
@@ -4050,16 +4070,21 @@
     if (btn) btn.disabled = true;
     fetch('/api/sadhana/mandala/reinitiate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json',
+        'X-CSRFToken': csrf
+      },
       body: JSON.stringify({
         charana: document.getElementById('reinit-charana').value,
         mandala_number: parseInt(document.getElementById('reinit-mandala-num').value, 10),
         reason: document.getElementById('reinit-reason').value
       })
-    }).then(r => r.json()).then(d => {
+    }).then(window.parseAjaxJson).then(d => {
       if (d.success) { alert('🔱 ' + d.message); window.location.reload(); }
       else { alert(d.error || 'Could not reinitiate Mandala.'); if (btn) btn.disabled = false; }
-    }).catch(() => { alert('Network error.'); if (btn) btn.disabled = false; });
+    }).catch(err => { alert(err.message || 'Network error.'); if (btn) btn.disabled = false; });
   };
 
   window.openCharanaSubmitModal = function(charana) {
@@ -4084,17 +4109,22 @@
     if (btn) btn.disabled = true;
     fetch('/api/sadhana/charana/submit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json',
+        'X-CSRFToken': csrf
+      },
       body: JSON.stringify({
         charana: document.getElementById('sub-charana-key').value,
         journey_summary: document.getElementById('sub-journey-summary').value,
         experiences: document.getElementById('sub-experiences').value,
         transformation_notes: document.getElementById('sub-transformation').value
       })
-    }).then(r => r.json()).then(d => {
+    }).then(window.parseAjaxJson).then(d => {
       if (d.success) { alert('🙏 ' + d.message); window.location.reload(); }
       else { alert(d.error || 'Could not submit Charana.'); if (btn) btn.disabled = false; }
-    }).catch(() => { alert('Network error.'); if (btn) btn.disabled = false; });
+    }).catch(err => { alert(err.message || 'Network error.'); if (btn) btn.disabled = false; });
   };
 
   // Check URL parameters on load

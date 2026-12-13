@@ -6,6 +6,10 @@ from sqlalchemy.orm import synonym
 
 db = SQLAlchemy()
 
+CHARANA_SEQUENCE = [
+    'purva', 'pratham', 'rudraksha_8', 'rudraksha_11', 'dutiya', 'rudraksha_14', 'tritiya'
+]
+
 CHARANA_LABELS = {
     'purva': 'Purva Charan',
     'pratham': 'Pratham Charana Diksha',
@@ -14,6 +18,21 @@ CHARANA_LABELS = {
     'dutiya': 'Dutiya Charana',
     'rudraksha_14': '14 Mukhi Rudraksha Diksha',
     'tritiya': 'Tritiya Charana',
+}
+
+ASHTAMI_VOW_CHOICE = (
+    'Aṣṭamī Sādhana',
+    'Aṣṭamī Sādhana (Sacred observance on Krishna Paksha Aṣṭamī)',
+)
+
+CHARANA_VOW_CHOICE_MAP = {
+    'purva': ('Purva Charaṇa', 'Purva Charaṇa (Foundational Purva Charana Mandala)'),
+    'pratham': ('Prathama Charaṇa', 'Prathama Charaṇa (First foundational cycle of Sādhana)'),
+    'rudraksha_8': ('Rudrākṣa Anugraha Sādhana', '8 Mukhi Rudraksha Diksha · Rudrākṣa Anugraha Sādhana'),
+    'rudraksha_11': ('Rudrākṣa Anugraha Sādhana', '11 Mukhi Rudraksha Diksha · Rudrākṣa Anugraha Sādhana'),
+    'dutiya': ('Dvitīya Charaṇa', 'Dvitīya Charaṇa (Second deepening cycle of discipline and devotion)'),
+    'rudraksha_14': ('Rudrākṣa Anugraha Sādhana', '14 Mukhi Rudraksha Diksha · Rudrākṣa Anugraha Sādhana'),
+    'tritiya': ('Tṛtīya Charaṇa', 'Tṛtīya Charaṇa (Third, the offering of self in full surrender)'),
 }
 
 STAGE_ID_TO_CHARANA_MANDALA = {
@@ -73,6 +92,122 @@ def grant_mandala_access_and_start(user, charana, mandala_number, now=None, crea
             status='in_progress',
             started_at=start_val or now,
         ))
+    user.clear_journey_cache()
+
+
+def _mark_mandala_completed_by_bypass(user, charana, m_info, now, cache):
+    """Mark one Mandala completed during Admin bypass so no parallel active line remains."""
+    m_num = m_info['mandala_number']
+    cols = LEGACY_CHARANA_MANDALA_COLUMNS.get((charana, m_num))
+    if cols:
+        acc_col, start_col, comp_col = cols
+        setattr(user, acc_col, True)
+        if not getattr(user, start_col, None):
+            setattr(user, start_col, m_info.get('started_at') or now)
+        if not getattr(user, comp_col, None):
+            setattr(user, comp_col, now)
+
+    for c_row in cache['custom_by_charana'].get(charana, []):
+        if c_row.mandala_number == m_num:
+            c_row.is_accessible = True
+            if not c_row.started_at:
+                c_row.started_at = now
+            if not c_row.is_completed:
+                c_row.is_completed = True
+                c_row.completed_at = now
+
+    m_attempts = cache['attempts_by_charana_num'].get((charana, m_num), [])
+    has_completed = any(a.status == 'completed' for a in m_attempts)
+    in_prog = [a for a in m_attempts if a.status == 'in_progress']
+    if in_prog:
+        for att in in_prog:
+            att.status = 'completed'
+            att.ended_at = att.ended_at or now
+            if not att.experience_text:
+                att.experience_text = 'Completed via Administrator progression bypass.'
+        has_completed = True
+    if not has_completed:
+        next_num = (m_attempts[-1].attempt_number + 1) if m_attempts else 1
+        db.session.add(MandalaAttempt(
+            user_id=user.id,
+            charana=charana,
+            mandala_number=m_num,
+            attempt_number=next_num,
+            status='completed',
+            started_at=m_info.get('started_at') or now,
+            ended_at=now,
+            experience_text='Completed via Administrator progression bypass.',
+        ))
+
+    for vow in cache['vows']:
+        v_c = (vow.charana or 'purva').lower().strip()
+        if v_c == charana and vow.mandala_number == m_num and vow.status == 'active':
+            vow.status = 'completed'
+
+
+def complete_preceding_progress(user, target_charana, target_mandala_number=1, now=None, admin_id=None):
+    """
+    When Admin grants/bypasses access to a later Charana or Mandala, automatically mark all
+    preceding Mandalas and Charanas as completed/approved to prevent parallel active timelines.
+    """
+    now = now or datetime.utcnow()
+    target_c = (target_charana or 'purva').lower().strip()
+    target_m = int(target_mandala_number or 1)
+    if target_c not in CHARANA_SEQUENCE:
+        return
+
+    cache = user.preload_journey_data()
+    target_idx = CHARANA_SEQUENCE.index(target_c)
+    completed_stage_ids = set()
+
+    # 1. Mark all earlier Charanas & their Mandalas completed + approved
+    for c_key in CHARANA_SEQUENCE[:target_idx]:
+        mandalas = user.get_charana_mandalas(c_key)
+        for m_info in mandalas:
+            _mark_mandala_completed_by_bypass(user, c_key, m_info, now, cache)
+            if m_info.get('stage_id'):
+                completed_stage_ids.add(m_info['stage_id'])
+
+        if c_key not in cache['approved_charanas']:
+            latest_sub = cache['latest_sub_by_charana'].get(c_key)
+            if latest_sub and latest_sub.status == 'pending':
+                latest_sub.status = 'approved'
+                latest_sub.reviewed_at = now
+                latest_sub.reviewed_by = admin_id
+                if not latest_sub.guruji_decision_notes:
+                    latest_sub.guruji_decision_notes = 'Preceding Charana marked completed via Admin bypass.'
+            else:
+                db.session.add(CharanaSubmission(
+                    user_id=user.id,
+                    charana=c_key,
+                    completed_mandalas_count=len(mandalas),
+                    journey_summary='Preceding Charana completed via Administrator progression bypass.',
+                    experiences='Progressed directly by Administrator.',
+                    transformation_notes='Approved automatically on Admin bypass to keep a single active path.',
+                    status='approved',
+                    submitted_at=now,
+                    reviewed_at=now,
+                    reviewed_by=admin_id,
+                    guruji_decision_notes='Preceding Charana marked completed via Admin bypass.',
+                ))
+
+    # 2. Mark earlier Mandalas within target_c completed
+    target_mandalas = user.get_charana_mandalas(target_c)
+    for m_info in target_mandalas:
+        if m_info['mandala_number'] < target_m:
+            _mark_mandala_completed_by_bypass(user, target_c, m_info, now, cache)
+            if m_info.get('stage_id'):
+                completed_stage_ids.add(m_info['stage_id'])
+
+    # 3. Resolve any stale pending stage requests for those completed stages
+    if completed_stage_ids:
+        pending_reqs = StageAccessRequest.query.filter_by(user_id=user.id, status='pending').all()
+        for req in pending_reqs:
+            if req.stage_number in completed_stage_ids:
+                req.status = 'approved'
+                req.reviewed_at = now
+                req.reviewed_by = admin_id
+
     user.clear_journey_cache()
 
 
@@ -1025,6 +1160,18 @@ class User(UserMixin, db.Model):
         elif charana == 'tritiya':
             return self.is_charana_completed('rudraksha_14') or bool(self.tritiya_charana_access)
         return False
+
+    def get_current_charana(self):
+        """Return the user's single active Charana key (the highest unlocked, not-yet-approved Charana)."""
+        if self.is_admin():
+            return 'tritiya'
+        latest_unlocked = 'purva'
+        for c_key in CHARANA_SEQUENCE:
+            if self.is_charana_unlocked(c_key):
+                latest_unlocked = c_key
+                if not self.is_charana_approved(c_key):
+                    return c_key
+        return latest_unlocked
 
     def can_request_mandala_access(self, charana, mandala_number):
         """

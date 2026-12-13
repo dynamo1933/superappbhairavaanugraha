@@ -224,6 +224,7 @@ from models import (
     MandalaAttempt, CharanaSubmission, SadhanaJournal, SadhanaQuery, AppNotification,
     STAGE_ID_TO_CHARANA_MANDALA, CHARANA_LABELS, LEGACY_CHARANA_MANDALA_COLUMNS,
     grant_mandala_access_and_start, unlock_next_mandala_sequentially,
+    ASHTAMI_VOW_CHOICE, CHARANA_VOW_CHOICE_MAP,
 )
 from notifications import (
     notify_admins_charana_submitted, notify_admins_sadhana_query,
@@ -241,6 +242,9 @@ from forms import (
 from google_sheets import get_sheets_manager
 
 db.init_app(app)
+with app.app_context():
+    # LibSQL DBAPI executemany returns rowcount=1 for batched multi-row UPDATE/DELETE
+    db.engine.dialect.supports_sane_multi_rowcount = False
 csrf = CSRFProtect(app)
 csrf.exempt(forgot_password)
 csrf.exempt(admin_add_mandala)
@@ -825,10 +829,13 @@ def sadhana_paddhati_page():
         stage_access_lookup = {}
         stage_completed_lookup = {}
         subject_is_admin = False
+        target_active_charana = None
 
         # Get Charana mandalas & completion states for all 7 stages (preloaded in 4 queries total)
         if u_for_data and u_for_data.is_authenticated:
             subject_is_admin = u_for_data.is_admin()
+            if not subject_is_admin:
+                target_active_charana = u_for_data.get_current_charana()
             preloaded = u_for_data.preload_journey_data()
             mandalas_map = {c_key: u_for_data.get_charana_mandalas(c_key) for c_key in CHARANA_ORDER}
             for m_list in mandalas_map.values():
@@ -967,6 +974,7 @@ def sadhana_paddhati_page():
             'is_auth': is_auth,
             'is_admin': is_admin,
             'target_user': target_user,
+            'target_active_charana': target_active_charana,
             'selected_user_id': selected_user_id,
             'all_seekers': all_seekers,
             'purva_mandalas': purva_mandalas,
@@ -1255,13 +1263,52 @@ def mandala_sadhana_registration():
         return redirect(url_for('auth.profile'))
 
     form = MandalaSadhanaRegistrationForm()
-    req_charana = (request.args.get('charana') or form.charana.data or 'purva').lower().strip()
-    req_mandala = request.args.get('mandala', type=int) or (int(form.mandala_number.data) if (form.mandala_number.data and str(form.mandala_number.data).isdigit()) else 1)
+
+    if not current_user.is_admin():
+        active_charana = current_user.get_current_charana()
+        allowed_charana_choice = CHARANA_VOW_CHOICE_MAP.get(
+            active_charana,
+            CHARANA_VOW_CHOICE_MAP['purva'],
+        )
+        form.sadhana_type.choices = [
+            ('', 'Choose'),
+            allowed_charana_choice,
+            ASHTAMI_VOW_CHOICE,
+        ]
+        active_mandalas = current_user.get_charana_mandalas(active_charana)
+        accessible_nums = [m['mandala_number'] for m in active_mandalas if m.get('is_accessible')] or [1]
+        incomplete_nums = [
+            m['mandala_number'] for m in active_mandalas
+            if m.get('is_accessible') and not m.get('is_completed')
+        ]
+        default_mandala = incomplete_nums[0] if incomplete_nums else accessible_nums[-1]
+
+        req_charana = active_charana
+        requested_m = request.args.get('mandala', type=int) or (
+            int(form.mandala_number.data)
+            if (form.mandala_number.data and str(form.mandala_number.data).isdigit())
+            else default_mandala
+        )
+        req_mandala = requested_m if requested_m in accessible_nums else default_mandala
+    else:
+        active_charana = None
+        accessible_nums = None
+        allowed_charana_choice = None
+        req_charana = (request.args.get('charana') or form.charana.data or 'purva').lower().strip()
+        req_mandala = request.args.get('mandala', type=int) or (
+            int(form.mandala_number.data)
+            if (form.mandala_number.data and str(form.mandala_number.data).isdigit())
+            else 1
+        )
 
     if request.method == 'GET':
         form.charana.data = req_charana
         form.mandala_number.data = str(req_mandala)
-        if req_charana in CHARANA_PADDHATI_META and not form.sadhana_type.data:
+        valid_choice_vals = {c[0] for c in form.sadhana_type.choices if c[0]}
+        if not current_user.is_admin():
+            if not form.sadhana_type.data or form.sadhana_type.data not in valid_choice_vals:
+                form.sadhana_type.data = allowed_charana_choice[0]
+        elif req_charana in CHARANA_PADDHATI_META and not form.sadhana_type.data:
             form.sadhana_type.data = CHARANA_PADDHATI_META[req_charana]['sadhana_type']
         if not form.sadhana_start_date.data:
             form.sadhana_start_date.data = datetime.utcnow().date()
@@ -1270,8 +1317,32 @@ def mandala_sadhana_registration():
         try:
             mandala_48 = (form.mandala_48_commitment.data == 'Yes') if form.mandala_48_commitment.data else False
             send_copy = bool(form.send_copy.data)
-            charana_val = (form.charana.data or 'purva').lower().strip()
-            mandala_val = int(form.mandala_number.data or 1)
+            charana_val = (form.charana.data or req_charana or 'purva').lower().strip()
+            mandala_val = int(form.mandala_number.data or req_mandala or 1)
+
+            if not current_user.is_admin():
+                if charana_val != active_charana:
+                    flash('Vows can only be taken for your current active Charaṇa or Aṣṭamī Sādhana.', 'error')
+                    return render_template(
+                        'mandala_sadhana_form.html',
+                        form=form,
+                        mapped_charana=req_charana,
+                        mapped_charana_title=CHARANA_PADDHATI_META.get(req_charana, {}).get('title', req_charana.title()),
+                        mapped_mandala_number=req_mandala,
+                        active_page='mandala_vow',
+                        page_title='Mandala Sādhana Vow - Bhairava Anugraha'
+                    ), 403
+                if mandala_val not in accessible_nums:
+                    flash('That Mandala is not currently unlocked in your active Charaṇa.', 'error')
+                    return render_template(
+                        'mandala_sadhana_form.html',
+                        form=form,
+                        mapped_charana=req_charana,
+                        mapped_charana_title=CHARANA_PADDHATI_META.get(req_charana, {}).get('title', req_charana.title()),
+                        mapped_mandala_number=req_mandala,
+                        active_page='mandala_vow',
+                        page_title='Mandala Sādhana Vow - Bhairava Anugraha'
+                    ), 403
 
             registration = MandalaSadhanaRegistration(
                 user_id=current_user.id,
@@ -1290,11 +1361,12 @@ def mandala_sadhana_registration():
             db.session.add(registration)
             db.session.flush()
 
-            start_dt = datetime.combine(form.sadhana_start_date.data, datetime.min.time())
-            _get_or_create_active_attempt(
-                current_user, charana_val, mandala_val, started_at=start_dt, vow_id=registration.id
-            )
-            _sync_legacy_user_mandala_state(current_user, charana_val, mandala_val, started_at=start_dt)
+            if form.sadhana_type.data != ASHTAMI_VOW_CHOICE[0]:
+                start_dt = datetime.combine(form.sadhana_start_date.data, datetime.min.time())
+                _get_or_create_active_attempt(
+                    current_user, charana_val, mandala_val, started_at=start_dt, vow_id=registration.id
+                )
+                _sync_legacy_user_mandala_state(current_user, charana_val, mandala_val, started_at=start_dt)
             db.session.commit()
 
             if send_copy:
@@ -1331,11 +1403,46 @@ def api_mandala_sadhana_registration():
 
     try:
         data = request.get_json(silent=True) or {}
-        charana_val = (data.get('charana') or 'purva').lower().strip()
-        mandala_val = int(data.get('mandala_number') or 1)
+        if not current_user.is_admin():
+            active_charana = current_user.get_current_charana()
+            charana_val = (data.get('charana') or active_charana).lower().strip()
+            active_mandalas = current_user.get_charana_mandalas(active_charana)
+            accessible_nums = [m['mandala_number'] for m in active_mandalas if m.get('is_accessible')] or [1]
+            incomplete_nums = [
+                m['mandala_number'] for m in active_mandalas
+                if m.get('is_accessible') and not m.get('is_completed')
+            ]
+            default_mandala = incomplete_nums[0] if incomplete_nums else accessible_nums[-1]
+            mandala_val = int(data.get('mandala_number') or default_mandala)
+
+            if charana_val != active_charana:
+                return jsonify({
+                    'success': False,
+                    'error': f'Vows can only be taken for your current active Charaṇa ({active_charana}) or Aṣṭamī Sādhana.',
+                }), 403
+            if mandala_val not in accessible_nums:
+                return jsonify({
+                    'success': False,
+                    'error': f'Mandala {mandala_val} in {active_charana} is not currently unlocked.',
+                }), 403
+
+            allowed_charana_type = CHARANA_VOW_CHOICE_MAP.get(
+                active_charana,
+                CHARANA_VOW_CHOICE_MAP['purva'],
+            )[0]
+            sadhana_type = (data.get('sadhana_type') or allowed_charana_type).strip()
+            if sadhana_type not in {allowed_charana_type, ASHTAMI_VOW_CHOICE[0]}:
+                return jsonify({
+                    'success': False,
+                    'error': 'Sādhana stream must match your current active Charaṇa or Aṣṭamī Sādhana.',
+                }), 400
+        else:
+            charana_val = (data.get('charana') or 'purva').lower().strip()
+            mandala_val = int(data.get('mandala_number') or 1)
+            sadhana_type = (data.get('sadhana_type') or CHARANA_PADDHATI_META.get(charana_val, {}).get('sadhana_type', 'Purva Charaṇa')).strip()
+
         email = (data.get('email') or current_user.email or '').strip()
         full_name = (data.get('full_name') or current_user.full_name or current_user.username or '').strip()
-        sadhana_type = (data.get('sadhana_type') or CHARANA_PADDHATI_META.get(charana_val, {}).get('sadhana_type', 'Purva Charaṇa')).strip()
         commitment_text = (data.get('commitment_text') or '').strip()
         start_date_str = data.get('sadhana_start_date') or datetime.utcnow().strftime('%Y-%m-%d')
 
@@ -1363,11 +1470,12 @@ def api_mandala_sadhana_registration():
         db.session.add(reg)
         db.session.flush()
 
-        start_dt = datetime.combine(start_date, datetime.min.time())
-        _get_or_create_active_attempt(
-            current_user, charana_val, mandala_val, started_at=start_dt, vow_id=reg.id
-        )
-        _sync_legacy_user_mandala_state(current_user, charana_val, mandala_val, started_at=start_dt)
+        if sadhana_type != ASHTAMI_VOW_CHOICE[0]:
+            start_dt = datetime.combine(start_date, datetime.min.time())
+            _get_or_create_active_attempt(
+                current_user, charana_val, mandala_val, started_at=start_dt, vow_id=reg.id
+            )
+            _sync_legacy_user_mandala_state(current_user, charana_val, mandala_val, started_at=start_dt)
         db.session.commit()
 
         return jsonify({
@@ -1927,6 +2035,22 @@ def api_search_users():
     ).limit(20).all()
     return jsonify({'users': [{'id': u.id, 'full_name': u.full_name, 'username': u.username, 'email': u.email} for u in users]})
 
+@app.route('/admin/api/user-details/<int:user_id>')
+@login_required
+def api_user_details(user_id):
+    if not current_user.is_admin():
+        return jsonify({'success': False, 'error': 'Access denied'}), 403
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'success': False, 'error': 'User not found'}), 404
+    return jsonify({
+        'id': user.id,
+        'full_name': user.full_name or user.username,
+        'username': user.username,
+        'email': user.email or '',
+        'phone': user.phone or ''
+    })
+
 # ==============================================================================
 # ADMIN MANDALA SADHANA REGISTRATIONS DESK
 # ==============================================================================
@@ -2310,6 +2434,21 @@ def countdown():
 @app.route('/health')
 def health():
     return jsonify({'status': 'healthy', 'service': 'Bhairava Anugraha Super App', 'timestamp': datetime.utcnow().isoformat()}), 200
+
+@app.route('/api/network-info')
+def api_network_info():
+    """Return local server network information for network diagnostics page."""
+    try:
+        local_ip = socket.gethostbyname(socket.gethostname())
+    except Exception:
+        local_ip = '127.0.0.1'
+    port = os.getenv('PORT', '5080')
+    return jsonify({
+        'status': 'running',
+        'local_ip': local_ip,
+        'port': port,
+        'url': request.host_url.rstrip('/')
+    })
 
 # ==============================================================================
 # STATIC PROXIES FOR COMPATIBILITY

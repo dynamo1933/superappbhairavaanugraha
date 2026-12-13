@@ -453,6 +453,16 @@
   })();
   </script>
   {% endif %}
+  <script>
+    window.parseAjaxJson = window.parseAjaxJson || async function(res) {
+      const raw = await res.text();
+      try {
+        return JSON.parse(raw);
+      } catch (e) {
+        throw new Error(`Unexpected response (HTTP ${res.status}). Please refresh the page and try again.`);
+      }
+    };
+  </script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

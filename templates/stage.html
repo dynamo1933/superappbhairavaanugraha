@@ -1262,24 +1262,34 @@ function submitStageMandalaComplete() {
     const exp = document.getElementById('stageExperienceInput')?.value || '';
     fetch('/api/sadhana/mandala/complete', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+            'X-CSRFToken': csrf
+        },
         body: JSON.stringify({ charana: '{{ charana_key or "purva" }}', mandala_number: {{ mandala_number or 1 }}, experience_text: exp })
-    }).then(r => r.json()).then(d => {
+    }).then(window.parseAjaxJson).then(d => {
         if (d.success) { alert(d.message); window.location.reload(); }
         else { alert(d.error || 'Could not complete Mandala.'); }
-    }).catch(() => alert('Network error.'));
+    }).catch(err => alert(err.message || 'Network error.'));
 }
 function submitStageMandalaReinitiate() {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const reason = document.getElementById('stageReinitiateReasonInput')?.value || '';
     fetch('/api/sadhana/mandala/reinitiate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+            'X-CSRFToken': csrf
+        },
         body: JSON.stringify({ charana: '{{ charana_key or "purva" }}', mandala_number: {{ mandala_number or 1 }}, reason: reason })
-    }).then(r => r.json()).then(d => {
+    }).then(window.parseAjaxJson).then(d => {
         if (d.success) { alert(d.message); window.location.reload(); }
         else { alert(d.error || 'Could not reinitiate Mandala.'); }
-    }).catch(() => alert('Network error.'));
+    }).catch(err => alert(err.message || 'Network error.'));
 }
 // Smooth scroll/fade-in animations for cards and steps
 document.addEventListener('DOMContentLoaded', function() {

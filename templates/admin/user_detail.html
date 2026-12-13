@@ -2125,16 +2125,21 @@
         const csrfToken = '{{ csrf_token() }}';
         fetch(`/auth/admin/charana-submission/${subId}/decide`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
             body: JSON.stringify({
                 decision: document.getElementById(`detail-dec-status-${subId}`).value,
                 guruji_decision_notes: document.getElementById(`detail-dec-notes-${subId}`).value,
                 subsequent_paddhati_details: document.getElementById(`detail-dec-paddhati-${subId}`).value
             })
-        }).then(r => r.json()).then(d => {
+        }).then(parseAjaxJson).then(d => {
             if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 900); }
             else { showToast(d.message || 'Error saving decision.', 'error'); }
-        }).catch(() => showToast('Network error.', 'error'));
+        }).catch(err => showToast(err.message || 'Network error.', 'error'));
     }
 
     function submitDetailQueryReply(queryId) {
@@ -2142,24 +2147,34 @@
         const reply = document.getElementById(`detail-q-reply-${queryId}`)?.value || '';
         fetch(`/auth/admin/query/${queryId}/reply`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
             body: JSON.stringify({ reply: reply })
-        }).then(r => r.json()).then(d => {
+        }).then(parseAjaxJson).then(d => {
             if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 900); }
             else { showToast(d.message || 'Error sending reply.', 'error'); }
-        }).catch(() => showToast('Network error.', 'error'));
+        }).catch(err => showToast(err.message || 'Network error.', 'error'));
     }
 
     function adminBypassUnlockCharana(userId, charanaKey) {
         const csrfToken = '{{ csrf_token() }}';
         fetch(`/auth/admin/user/${userId}/unlock-charana`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
             body: JSON.stringify({ charana: charanaKey })
-        }).then(r => r.json()).then(d => {
+        }).then(parseAjaxJson).then(d => {
             if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 900); }
             else { showToast(d.message || 'Error unlocking Charana.', 'error'); }
-        }).catch(() => showToast('Network error.', 'error'));
+        }).catch(err => showToast(err.message || 'Network error.', 'error'));
     }
 </script>
 {% endblock %}

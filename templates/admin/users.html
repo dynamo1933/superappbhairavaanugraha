@@ -1939,7 +1939,13 @@
                                     {{ sub.journey_summary[:110] }}{% if sub.journey_summary|length > 110 %}...{% endif %}
                                 </div>
                                 <div class="req-btn-row">
-                                    <button type="button" class="btn-req-action approve" onclick="openCharanaDecisionModal({{ sub.id }}, '{{ (sub.user.full_name or sub.user.username)|e }}', '{{ sub.charana|replace('_', ' ')|title }}', {{ sub.journey_summary|tojson }}, {{ sub.experiences|tojson }}, {{ sub.transformation_notes|tojson }})">
+                                    <button type="button" class="btn-req-action approve btn-review-charana"
+                                        data-sub-id="{{ sub.id }}"
+                                        data-seeker="{{ (sub.user.full_name or sub.user.username) if sub.user else 'Sadhak' }}"
+                                        data-charana="{{ sub.charana|replace('_', ' ')|title }}"
+                                        data-journey="{{ sub.journey_summary or '' }}"
+                                        data-experiences="{{ sub.experiences or '' }}"
+                                        data-transformation="{{ sub.transformation_notes or '' }}">
                                         <i class="fas fa-gavel"></i> Review &amp; Decide
                                     </button>
                                     <a href="/auth/admin/users/{{ sub.user_id }}#charana-submissions-section" class="btn-req-action" style="text-decoration:none; background:rgba(212,166,74,0.12); color:#f0d48a; border:1px solid rgba(212,166,74,0.35);">
@@ -1985,7 +1991,10 @@
                                     "{{ sq.question[:120] }}{% if sq.question|length > 120 %}...{% endif %}"
                                 </div>
                                 <div class="req-btn-row">
-                                    <button type="button" class="btn-req-action approve" onclick="openQueryReplyModal({{ sq.id }}, '{{ (sq.user.full_name or sq.user.username)|e }}', {{ sq.question|tojson }})">
+                                    <button type="button" class="btn-req-action approve btn-reply-query"
+                                        data-query-id="{{ sq.id }}"
+                                        data-seeker="{{ (sq.user.full_name or sq.user.username) if sq.user else 'Sadhak' }}"
+                                        data-question="{{ sq.question or '' }}">
                                         <i class="fas fa-reply"></i> Reply
                                     </button>
                                 </div>
@@ -2957,6 +2966,8 @@ function saveAdminPassword() {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
             'X-CSRFToken': csrf
         },
         body: new URLSearchParams({
@@ -2965,7 +2976,7 @@ function saveAdminPassword() {
             'csrf_token': csrf
         })
     })
-    .then(r => r.json())
+    .then(parseAjaxJson)
     .then(data => {
         if (data.success) {
             showToast(data.message, 'success');
@@ -3003,10 +3014,12 @@ function dismissResetRequest(requestId) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
             'X-CSRFToken': csrf
         }
     })
-    .then(r => r.json())
+    .then(parseAjaxJson)
     .then(data => {
         if (data.success) {
             showToast(data.message, 'success');
@@ -3051,6 +3064,29 @@ document.addEventListener('keydown', function(e) {
     }
 });
 
+document.addEventListener('click', function(e) {
+    const revBtn = e.target.closest('.btn-review-charana');
+    if (revBtn) {
+        openCharanaDecisionModal(
+            revBtn.dataset.subId,
+            revBtn.dataset.seeker,
+            revBtn.dataset.charana,
+            revBtn.dataset.journey,
+            revBtn.dataset.experiences,
+            revBtn.dataset.transformation
+        );
+        return;
+    }
+    const repBtn = e.target.closest('.btn-reply-query');
+    if (repBtn) {
+        openQueryReplyModal(
+            repBtn.dataset.queryId,
+            repBtn.dataset.seeker,
+            repBtn.dataset.question
+        );
+    }
+});
+
 function openCharanaDecisionModal(subId, seekerName, charanaName, journey, experiences, transformation) {
     document.getElementById('decSubId').value = subId;
     document.getElementById('decSeekerName').textContent = seekerName;
@@ -3068,13 +3104,18 @@ function submitCharanaDecision() {
     const csrf = document.querySelector('input[name="csrf_token"]')?.value || '';
     fetch(`/auth/admin/charana-submission/${subId}/decide`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+            'X-CSRFToken': csrf
+        },
         body: JSON.stringify({
             decision: document.getElementById('decStatusSelect').value,
             guruji_decision_notes: document.getElementById('decNotesInput').value,
             subsequent_paddhati_details: document.getElementById('decNextPaddhatiInput').value
         })
-    }).then(r => r.json()).then(d => {
+    }).then(parseAjaxJson).then(d => {
         if (d.success) {
             showToast(d.message, 'success');
             document.getElementById('charanaDecisionModal').classList.remove('active');
@@ -3082,7 +3123,7 @@ function submitCharanaDecision() {
         } else {
             showToast(d.message || 'Could not save decision.', 'error');
         }
-    }).catch(() => showToast('Network error.', 'error'));
+    }).catch(err => showToast(err.message || 'Network error.', 'error'));
 }
 
 function openQueryReplyModal(queryId, seekerName, questionText) {
@@ -3098,9 +3139,14 @@ function submitQueryReply() {
     const csrf = document.querySelector('input[name="csrf_token"]')?.value || '';
     fetch(`/auth/admin/query/${queryId}/reply`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+            'X-CSRFToken': csrf
+        },
         body: JSON.stringify({ reply: document.getElementById('replyTextInput').value })
-    }).then(r => r.json()).then(d => {
+    }).then(parseAjaxJson).then(d => {
         if (d.success) {
             showToast(d.message, 'success');
             document.getElementById('queryReplyModal').classList.remove('active');
@@ -3108,7 +3154,7 @@ function submitQueryReply() {
         } else {
             showToast(d.message || 'Could not send reply.', 'error');
         }
-    }).catch(() => showToast('Network error.', 'error'));
+    }).catch(err => showToast(err.message || 'Network error.', 'error'));
 }
 </script>
 {% endblock %}
