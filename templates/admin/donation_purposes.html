@@ -60,23 +60,22 @@
     }
 
     .btn-admin-success {
-        color: #5a5a5a;
-        font-size: 0.9rem;
-        line-height: 1.4;
-        margin-top: 0.5rem;
+        background: linear-gradient(135deg, #34d399, #10b981) !important;
+        border-color: #34d399 !important;
+        color: #064e3b !important;
     }
 
     .purpose-name {
         font-weight: 700;
-        color: #1a1a1a;
+        color: var(--paper-bright, #fdfaf2);
         font-size: 1.1rem;
-        font-family: 'Playfair Display', serif;
+        font-family: var(--display, Georgia, serif);
     }
 
     /* Creator info styling */
     .creator-info {
-        font-size: 0.8rem;
-        color: #5a5a5a;
+        font-size: 0.85rem;
+        color: var(--paper-2, #d6c9a3);
         margin-top: 0.25rem;
     }
 
@@ -167,14 +166,15 @@
 
     .form-label {
         font-weight: 600;
-        color: #1a1a1a;
+        color: var(--gold-3, #f0d48a);
         margin-bottom: 0.5rem;
-        font-family: 'Playfair Display', serif;
+        font-family: var(--display, Georgia, serif);
+        display: block;
     }
 
     .form-text {
         font-size: 0.85rem;
-        color: #5a5a5a;
+        color: var(--ink-mute, #c8bca6);
         margin-top: 0.25rem;
     }
 
@@ -205,10 +205,17 @@
     }
 
     .purpose-examples {
-        background: linear-gradient(135deg, #fef7ed 0%, #fed7aa 100%);
+        background: rgba(212, 166, 74, 0.12);
+        color: var(--paper, #e9dfc8);
         padding: 0.75rem 1rem;
         border-radius: 8px;
-        border: 1px solid #fecaca;
+        border: 1px solid rgba(212, 166, 74, 0.35);
+    }
+
+    @media (max-width: 768px) {
+        .admin-header { padding: 1.25rem 1rem; }
+        .admin-header h1 { font-size: 1.5rem; }
+        .admin-actions { justify-content: flex-start; margin-top: 0.75rem; }
     }
 
     /* Form Animation Styles */
@@ -267,7 +274,7 @@
             <div class="row">
                 <div class="col-md-6">
                     <div class="mb-3">
-                        {{ form.name.label(class="form-label fw-bold text-dark") }}
+                        {{ form.name.label(class="form-label fw-bold") }}
                         {{ form.name(class="form-control enterprise-form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g., Temple Maintenance, Spiritual Events") }}
                         {% if form.name.errors %}
                             <div class="invalid-feedback">
@@ -281,7 +288,7 @@
                 </div>
                 <div class="col-md-6">
                     <div class="mb-3">
-                        {{ form.description.label(class="form-label fw-bold text-dark") }}
+                        {{ form.description.label(class="form-label fw-bold") }}
                         {{ form.description(class="form-control enterprise-form-control" + (" is-invalid" if form.description.errors else ""), rows="3", placeholder="Describe how donations for this purpose will be used...") }}
                         {% if form.description.errors %}
                             <div class="invalid-feedback">

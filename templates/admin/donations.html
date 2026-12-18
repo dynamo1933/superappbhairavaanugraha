@@ -124,9 +124,18 @@
             background: rgba(20, 15, 12, 0.92);
             border: 1px solid var(--gold-border, rgba(212, 166, 74, 0.35)) !important;
             border-radius: 14px;
-            overflow: hidden;
+            overflow-x: auto !important;
+            overflow-y: visible;
+            -webkit-overflow-scrolling: touch;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
             margin: 1.5rem 0;
+        }
+
+        @media (max-width: 768px) {
+            .admin-header { padding: 1.25rem 1rem; }
+            .admin-header h1 { font-size: 1.5rem; }
+            .admin-actions { justify-content: flex-start; margin-top: 0.75rem; }
+            .filter-section { padding: 1rem; }
         }
 
         .enterprise-table {

@@ -17,30 +17,46 @@
   --gold:        #d4a64a;
   --gold-2:      #b8842a;
   --gold-3:      #f0d48a;
+  --gold-bright: #f0d48a;
   --gold-deep:   #8a5e1a;
   --gold-glow:   rgba(212, 166, 74, 0.28);
   --gold-subtle: rgba(212, 166, 74, 0.12);
   --gold-border: rgba(212, 166, 74, 0.35);
+  --accent-gold: #d4a64a;
+  --accent-orange: #f59e0b;
 
   /* Sacred Accents */
   --crimson:     #6a1010;
   --crimson-2:   #4a0808;
   --crimson-glow:rgba(106, 16, 16, 0.4);
   --emerald:     #1d4030;
+  --primary-red: #f0d48a;
   
   /* Parchment & Ink Typography */
   --paper:       #e9dfc8;
   --paper-2:     #d6c9a3;
+  --paper-3:     #c8bca6;
+  --paper-dim:   rgba(233, 223, 200, 0.78);
   --paper-bright:#fdfaf2;
-  --ink-mute:    rgba(233, 223, 200, 0.68);
-  --ink-dim:     rgba(233, 223, 200, 0.44);
-  --ink-vague:   rgba(233, 223, 200, 0.18);
+  --ink-mute:    rgba(233, 223, 200, 0.82);
+  --ink-dim:     rgba(233, 223, 200, 0.68);
+  --ink-vague:   rgba(233, 223, 200, 0.24);
+  --text-dark:   #f2ead9;
+  --text-muted:  #c8bca6;
+  --card-bg:     linear-gradient(180deg, rgba(22, 17, 26, 0.96) 0%, rgba(14, 11, 18, 0.98) 100%);
+  --border-color: rgba(212, 166, 74, 0.28);
+  --shadow-color: rgba(0, 0, 0, 0.65);
 
   /* Fonts */
   --display:     "Cormorant Garamond", Georgia, serif;
   --serif:       "EB Garamond", Georgia, serif;
   --skt:         "Tiro Devanagari Sanskrit", "Noto Serif Devanagari", serif;
   --mono:        "JetBrains Mono", ui-monospace, monospace;
+  --font-primary:   "Cormorant Garamond", Georgia, serif;
+  --font-mystical:  "Cormorant Garamond", Georgia, serif;
+  --font-secondary: "EB Garamond", Georgia, serif;
+  --font-sacred:    "Tiro Devanagari Sanskrit", "EB Garamond", Georgia, serif;
+  --chrome-sans:    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Layout */
   --chrome-h:    72px;
@@ -48,6 +64,8 @@
   --radius-sm:   4px;
   --radius-md:   8px;
   --radius-lg:   16px;
+  --border-radius: 10px;
+  --border-radius-lg: 16px;
   --transition:  all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1896,5 +1914,90 @@ iframe {
 
 .ashtami-tz-modal-backdrop.is-open .ashtami-tz-modal-dialog {
   transform: scale(1);
+}
+
+/* ==========================================================================
+   UNIVERSAL MOBILE & READABILITY SAFEGUARDS
+   ========================================================================== */
+.table-responsive,
+.table-wrapper-modern,
+.data-table-container,
+.table-card {
+  max-width: 100%;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.content-card,
+.stage-card,
+.portal-card,
+.enterprise-card,
+.custom-modal-card {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+@media (max-width: 768px) {
+  body {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .ashtami-banner {
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+  }
+
+  .ashtami-inner {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    text-align: center;
+  }
+
+  .ashtami-text {
+    font-size: 13px !important;
+    line-height: 1.4;
+  }
+
+  .ashtami-gmt-btn {
+    font-size: 11.5px !important;
+    padding: 4px 10px !important;
+    min-height: 32px;
+  }
+
+  .custom-modal-card,
+  .modal-card,
+  .ashtami-tz-modal-dialog,
+  .query-modal-dialog {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+  }
+
+  .container,
+  .admin-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  .form-grid-2,
+  .row {
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .content-card,
+  .enterprise-card,
+  .vow-form-card {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  .ashtami-tz-modal-dialog {
+    border-radius: 12px;
+  }
 }
 

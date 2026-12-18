@@ -6,7 +6,8 @@
 
     /* Hero Section */
     .devi-hero {
-        background: linear-gradient(135deg, var(--primary-red) 0%, #991b2e 50%, #7c1526 100%);
+        background: linear-gradient(135deg, #6a1010 0%, #8b1528 50%, #4a0808 100%);
+        border-bottom: 1px solid rgba(212, 166, 74, 0.35);
         padding: 3rem 1.5rem;
         position: relative;
         overflow: hidden;
@@ -136,15 +137,16 @@
         border: 1px solid var(--border-color);
     }
 
-    /* Intro Box - Red Background */
+    /* Intro Box - Crimson Background */
     .intro-box {
-        background: linear-gradient(135deg, var(--primary-red) 0%, #991b2e 100%);
-        color: #fff;
+        background: linear-gradient(135deg, #5c0f1d 0%, #8b1528 100%);
+        color: #fdfaf2;
         padding: 2.5rem;
         border-radius: var(--border-radius-lg);
+        border: 1px solid rgba(212, 166, 74, 0.35);
         text-align: center;
         margin-bottom: 2.5rem;
-        box-shadow: 0 10px 30px rgba(139, 0, 0, 0.2);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
     }
 
     .intro-title {
@@ -168,7 +170,7 @@
         gap: 3rem;
         align-items: stretch;
         margin-bottom: 4rem;
-        background: #fff;
+        background: var(--card-bg);
         padding: 2.5rem;
         border-radius: var(--border-radius-lg);
         box-shadow: 0 5px 20px var(--shadow-color);
@@ -236,33 +238,33 @@
     }
 
     .philosophy-highlight-box {
-        background: rgba(196, 30, 58, 0.05);
-        border-left: 4px solid var(--primary-red);
+        background: rgba(212, 166, 74, 0.12);
+        border-left: 4px solid var(--accent-gold);
         padding: 1.25rem;
         margin: 1.5rem 0;
         font-style: italic;
-        color: var(--primary-red);
+        color: var(--gold-3, #f0d48a);
     }
 
     .highlight-red {
-        color: var(--primary-red);
+        color: var(--gold-3, #f0d48a);
         font-weight: 600;
     }
 
     /* Guidelines Grid */
     .guidelines-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
         gap: 1.5rem;
         margin-bottom: 3rem;
     }
 
     .guide-card {
-        background: #fff;
+        background: rgba(14, 11, 18, 0.88);
         padding: 1.5rem;
         border-radius: var(--border-radius);
         border: 1px solid var(--border-color);
-        border-left: 4px solid var(--primary-red);
+        border-left: 4px solid var(--accent-gold);
         transition: all 0.3s ease;
     }
 
@@ -290,8 +292,8 @@
 
     /* Timings Card */
     .timings-card {
-        background: linear-gradient(135deg, #fef7ed 0%, #fff7ed 100%);
-        border: 1px solid rgba(245, 158, 11, 0.3);
+        background: linear-gradient(135deg, rgba(28, 22, 18, 0.96) 0%, rgba(16, 12, 18, 0.98) 100%);
+        border: 1px solid rgba(212, 166, 74, 0.35);
     }
 
     .timing-item {
@@ -322,8 +324,8 @@
 
     .pathway-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 2rem;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
     }
 
     .pathway-card {
@@ -356,8 +358,9 @@
     .pathway-link {
         display: inline-block;
         padding: 0.75rem 2rem;
-        background: var(--primary-red);
-        color: #fff;
+        background: linear-gradient(135deg, #8b1528, #6a1010);
+        border: 1px solid rgba(212, 166, 74, 0.45);
+        color: #fdfaf2;
         border-radius: 50px;
         text-decoration: none;
         font-family: var(--font-secondary);
@@ -366,19 +369,29 @@
     }
 
     .pathway-link:hover {
-        background: #a01025;
+        background: linear-gradient(135deg, #a01025, #7c1526);
+        color: #f0d48a;
     }
 
     /* Quote Box */
     .sacred-quote {
-        background: linear-gradient(135deg, var(--primary-red) 0%, #991b2e 100%);
-        color: #fff;
+        background: linear-gradient(135deg, #5c0f1d 0%, #8b1528 100%);
+        border: 1px solid rgba(212, 166, 74, 0.35);
+        color: #fdfaf2;
         padding: 3rem 2rem;
         border-radius: var(--border-radius-lg);
         text-align: center;
         margin: 4rem 0;
         position: relative;
         overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+        .devi-main { padding: 1.5rem 0.9rem; }
+        .intro-box { padding: 1.5rem 1.15rem; margin-bottom: 1.75rem; }
+        .sacred-quote { padding: 2rem 1.25rem; margin: 2rem 0; }
+        .quote-text { font-size: 1.15rem; }
+        .philosophy-grid { gap: 1.5rem; margin-bottom: 2rem; }
     }
 
     .quote-text {

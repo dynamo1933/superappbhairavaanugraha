@@ -78,13 +78,13 @@
     }
 
     .sacred-card {
-        background: linear-gradient(135deg, #fffcf8 0%, #fef7ed 100%);
-        border-left: 5px solid var(--accent-gold, #d4af37);
+        background: linear-gradient(135deg, rgba(28, 22, 18, 0.96) 0%, rgba(18, 13, 16, 0.98) 100%);
+        border-left: 5px solid var(--accent-gold, #d4a64a);
     }
 
     .compassion-card {
-        background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
-        border-left: 5px solid var(--primary-red, #c41e3a);
+        background: linear-gradient(135deg, rgba(34, 15, 22, 0.96) 0%, rgba(18, 11, 16, 0.98) 100%);
+        border-left: 5px solid #dc2626;
     }
 
     /* Section Titles */
@@ -113,31 +113,31 @@
     /* Grid Layouts */
     .values-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 2rem;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.5rem;
     }
 
     .value-item {
-        background: rgba(255, 255, 255, 0.9);
+        background: rgba(14, 11, 18, 0.85);
         border-radius: 10px;
         padding: 2rem 1.5rem;
-        border: 1px solid rgba(196, 30, 58, 0.1);
+        border: 1px solid rgba(212, 166, 74, 0.25);
         text-align: center;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
     }
 
     .value-item:hover {
         transform: translateY(-5px);
-        box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-        border-color: rgba(234, 88, 12, 0.3);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+        border-color: rgba(212, 166, 74, 0.55);
     }
 
     .value-icon {
         font-size: 2.5rem;
-        color: var(--accent-orange, #ea580c);
+        color: var(--accent-orange, #f59e0b);
         margin-bottom: 1.25rem;
-        background: linear-gradient(135deg, var(--primary-red, #c41e3a), var(--accent-orange, #ea580c));
+        background: linear-gradient(135deg, #f0d48a, #f59e0b);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
@@ -145,22 +145,22 @@
     .value-title {
         font-family: var(--font-primary, 'Cinzel', serif);
         font-size: 1.3rem;
-        color: var(--primary-red, #c41e3a);
+        color: var(--gold-3, #f0d48a);
         margin-bottom: 1rem;
         font-weight: 600;
     }
 
     .value-text {
-        font-family: var(--font-secondary, 'Open Sans', sans-serif);
-        color: var(--text-dark, #333);
+        font-family: var(--font-secondary, Georgia, serif);
+        color: var(--text-dark, #f2ead9);
         font-size: 1rem;
         line-height: 1.7;
     }
 
     /* Text Typography */
     .sacred-text {
-        font-family: var(--font-secondary, 'Open Sans', sans-serif);
-        color: var(--text-dark, #444);
+        font-family: var(--font-secondary, Georgia, serif);
+        color: var(--text-dark, #f2ead9);
         font-size: 1.1rem;
         line-height: 1.8;
         margin-bottom: 1.5rem;
@@ -173,19 +173,20 @@
 
     .om-symbol {
         font-size: 3rem;
-        color: var(--accent-orange, #ea580c);
+        color: var(--accent-orange, #f59e0b);
         text-align: center;
         margin-bottom: 1.5rem;
-        text-shadow: 0 2px 10px rgba(234, 88, 12, 0.2);
+        text-shadow: 0 2px 10px rgba(212, 166, 74, 0.35);
     }
 
     /* Contact & Links */
     .contact-box {
         text-align: center;
-        background: rgba(255, 255, 255, 0.7);
+        background: rgba(14, 11, 18, 0.85);
         padding: 2.5rem;
         border-radius: 12px;
-        border: 1px dashed var(--primary-red, #c41e3a);
+        border: 1px dashed rgba(212, 166, 74, 0.45);
+        color: var(--text-dark, #f2ead9);
     }
 
     .external-link-btn {
@@ -193,29 +194,32 @@
         align-items: center;
         justify-content: center;
         gap: 0.75rem;
-        background: linear-gradient(135deg, var(--primary-red, #c41e3a), var(--accent-orange, #ea580c));
-        color: white;
+        background: linear-gradient(135deg, #b8842a, #d4a64a);
+        color: #0e0a06;
         padding: 0.85rem 2rem;
         border-radius: 30px;
         text-decoration: none;
-        font-weight: 500;
+        font-weight: 700;
         font-size: 1.05rem;
         transition: all 0.3s ease;
         margin-top: 1.5rem;
-        box-shadow: 0 4px 15px rgba(196, 30, 58, 0.3);
+        box-shadow: 0 4px 15px rgba(212, 166, 74, 0.3);
     }
 
     .external-link-btn:hover {
         transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(196, 30, 58, 0.4);
-        color: white;
+        box-shadow: 0 6px 20px rgba(212, 166, 74, 0.45);
+        color: #0e0a06;
     }
 
     @media (max-width: 768px) {
-        .hero-title { font-size: 2.2rem; }
-        .section-title { font-size: 1.6rem; }
-        .content-card { padding: 2rem 1.5rem; }
-        .about-main { padding: 2rem 1rem; }
+        .hero-title { font-size: 1.9rem; }
+        .hero-subtitle { font-size: 1rem; }
+        .section-title { font-size: 1.5rem; }
+        .content-card { padding: 1.5rem 1.15rem; margin-bottom: 1.5rem; }
+        .about-main { padding: 1.5rem 0.9rem; }
+        .sacred-text { text-align: left; font-size: 1rem; }
+        .contact-box { padding: 1.5rem 1rem; }
     }
 </style>
 {% endblock %}

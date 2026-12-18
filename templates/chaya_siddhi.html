@@ -137,7 +137,7 @@
 
     /* Preparation Card */
     .preparation-card {
-        background: linear-gradient(135deg, #fff7ed 0%, #fef7ed 100%);
+        background: linear-gradient(135deg, rgba(28, 22, 20, 0.96) 0%, rgba(16, 12, 18, 0.98) 100%);
         border-left: 4px solid var(--accent-gold);
     }
 
@@ -152,17 +152,17 @@
         align-items: flex-start;
         gap: 1rem;
         padding: 1rem;
-        background: rgba(255, 255, 255, 0.7);
+        background: rgba(14, 11, 18, 0.82);
         border-radius: var(--border-radius);
         margin-bottom: 0.75rem;
-        border: 1px solid rgba(245, 158, 11, 0.2);
+        border: 1px solid rgba(212, 166, 74, 0.25);
     }
 
     .prep-number {
         flex-shrink: 0;
         width: 32px;
         height: 32px;
-        background: linear-gradient(135deg, var(--primary-red), var(--accent-orange));
+        background: linear-gradient(135deg, #b8842a, #d4a64a);
         border-radius: 50%;
         display: flex;
         align-items: center;
@@ -170,7 +170,7 @@
         font-family: var(--font-mystical);
         font-size: 0.95rem;
         font-weight: 700;
-        color: #fff;
+        color: #0e0a06;
     }
 
     .prep-text {
@@ -186,11 +186,11 @@
 
     /* Mantra Box */
     .mantra-box {
-        background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+        background: rgba(122, 21, 21, 0.25);
         border-radius: var(--border-radius);
         padding: 1.25rem;
         margin: 1rem 0;
-        border: 1px solid rgba(196, 30, 58, 0.2);
+        border: 1px solid rgba(212, 166, 74, 0.35);
         text-align: center;
     }
 
@@ -224,16 +224,50 @@
 
     /* Warning */
     .warning-box {
-        background: rgba(220, 38, 38, 0.1);
-        border-left: 4px solid #dc2626;
+        background: rgba(220, 38, 38, 0.16);
+        border-left: 4px solid #ef4444;
         border-radius: var(--border-radius);
         padding: 1.25rem 1.5rem;
         margin-top: 2rem;
         font-family: var(--font-secondary);
-        color: #b91c1c;
+        color: #fecaca;
         font-size: 1rem;
         font-weight: 500;
         text-align: center;
+    }
+
+    @media (max-width: 768px) {
+        .hero-content {
+            flex-direction: column;
+            text-align: center;
+            gap: 1.25rem;
+        }
+        .hero-text {
+            align-items: center;
+            text-align: center;
+        }
+        .chaya-image {
+            width: 150px;
+            height: 150px;
+        }
+        .hero-title {
+            font-size: 2rem;
+            letter-spacing: 1.5px;
+        }
+        .hero-subtitle {
+            padding: 0.45rem 1rem;
+            font-size: 0.92rem;
+        }
+        .chaya-main {
+            padding: 1.5rem 0.9rem;
+        }
+        .content-card {
+            padding: 1.5rem 1.15rem;
+        }
+        .prep-list li {
+            gap: 0.75rem;
+            padding: 0.85rem;
+        }
     }
 
 </style>
