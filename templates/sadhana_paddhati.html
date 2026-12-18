@@ -1884,44 +1884,6 @@
 {% set acc_d2 = is_admin or (is_auth and current_user.devi_mandala_2_access) %}
 {% set acc_d3 = is_admin or (is_auth and current_user.devi_mandala_3_access) %}
 
-<!-- Sadhak Live Status Banner -->
-<div class="sadhak-status-banner" style="max-width: 1440px; width: 95%; margin: 1.5rem auto -1rem; padding: 1.25rem 2rem; background: linear-gradient(135deg, rgba(28, 22, 36, 0.95), rgba(15, 12, 20, 0.95)); border: 1px solid var(--gold-border); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-  {% if current_user.is_authenticated %}
-    <div style="display: flex; align-items: center; gap: 1.25rem;">
-      <div style="width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--gold), #7a1515); border: 2px solid var(--gold-bright); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #fff; box-shadow: 0 0 15px rgba(212,175,55,0.4);">
-        ॐ
-      </div>
-      <div>
-        <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--gold-bright);">Initiated Sadhak Status</div>
-        <h3 style="margin: 0; font-family: var(--display); font-size: 1.45rem; color: var(--paper-bright);">{{ current_user.full_name or current_user.username }}</h3>
-        <div style="font-size: 0.85rem; color: var(--paper-dim);">Current Stage: <span class="gold" style="font-weight: 600;">Stage {{ current_user.get_current_stage() }}</span> · Practice Level: <span class="gold">{{ current_user.practice_level or 'Seeker' }}</span></div>
-      </div>
-    </div>
-    <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-      <a href="/mandala-sadhana" class="btn-gold" style="font-size: 0.9rem; padding: 0.55rem 1.15rem; text-decoration: none;"><i class="fas fa-scroll"></i> Commit to Mandala Vow</a>
-      <a href="/auth/profile" class="btn-outline" style="font-size: 0.9rem; padding: 0.55rem 1.15rem; text-decoration: none;"><i class="fas fa-id-badge"></i> Spiritual Profile</a>
-      {% if current_user.is_admin() %}
-      <a href="/auth/admin/users" class="btn-outline" style="font-size: 0.9rem; padding: 0.55rem 1.15rem; border-color: var(--gold); text-decoration: none;"><i class="fas fa-shield-halved"></i> Admin Desk</a>
-      {% endif %}
-    </div>
-  {% else %}
-    <div style="display: flex; align-items: center; gap: 1.25rem;">
-      <div style="width: 50px; height: 50px; border-radius: 50%; background: rgba(212, 175, 55, 0.15); border: 1px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--gold-bright);">
-        🔱
-      </div>
-      <div>
-        <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--gold-bright);">The Path of Bhairava & Devi</div>
-        <h3 style="margin: 0; font-family: var(--display); font-size: 1.35rem; color: var(--paper-bright);">Track Your Mandalas & Rudraksha Diksha Journey</h3>
-        <div style="font-size: 0.85rem; color: var(--paper-dim);">Sign in to record stage completions, submit sacred vows, and receive lineage stage access approvals.</div>
-      </div>
-    </div>
-    <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-      <a href="/auth/login?next=/sadhana-paddhati" class="btn-gold" style="font-size: 0.9rem; padding: 0.55rem 1.25rem; text-decoration: none;"><i class="fas fa-sign-in-alt"></i> Sign In to Sādhana Portal</a>
-      <a href="/auth/register" class="btn-outline" style="font-size: 0.9rem; padding: 0.55rem 1.25rem; text-decoration: none;"><i class="fas fa-user-plus"></i> Register as Sadhak</a>
-    </div>
-  {% endif %}
-</div>
-
 <!-- ==================== HERO SECTION ==================== -->
 <section class="paddhati-hero">
   <div class="skt-badge">॥ श्री भैरव साधना एवं श्री कामाख्या कृपा पद्धतिः ॥</div>

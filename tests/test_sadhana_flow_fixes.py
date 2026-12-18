@@ -697,7 +697,7 @@ class TestSadhanaFlowFixes(unittest.TestCase):
             self.assertIn(expected_live['display_ist'], html, f'{path} missing live display_ist')
             self.assertNotIn('2026-10-03T08:00:00+05:30', html)
 
-        # Profile dropdowns must not include Mandala Sadhana Vow link
+        # Profile dropdowns must not include Mandala Sadhana Vow link and load v5 timezone script
         from flask import g
         g.pop('_login_user', None)
         g.pop('csrf_token', None)
@@ -709,6 +709,28 @@ class TestSadhanaFlowFixes(unittest.TestCase):
             self.assertIsNotNone(dd_match, f'{path} missing user-dropdown-menu')
             self.assertNotIn('Mandala Sādhana Vow', dd_match.group(1))
             self.assertNotIn('/mandala-sadhana', dd_match.group(1))
+            self.assertIn('/static/js/superapp.js?v=5', page_html)
+            if path == '/sadhana-paddhati':
+                self.assertNotIn('sadhak-status-banner', page_html)
+                self.assertNotIn('Initiated Sadhak Status', page_html)
+
+        js_res = self.client.get('/static/js/superapp.js?v=5')
+        self.assertEqual(js_res.status_code, 200)
+        js_txt = js_res.get_data(as_text=True)
+        self.assertIn("localStorage.removeItem('bhairava_ashtami_user_tz')", js_txt)
+        self.assertIn('bhairava_ashtami_user_tz_v2', js_txt)
+        self.assertIn('Intl.DateTimeFormat().resolvedOptions().timeZone', js_txt)
+
+        # /stage/7 defines all CSS custom properties so text has high contrast on dark-gold cards
+        g.pop('_login_user', None)
+        g.pop('csrf_token', None)
+        self._login_as(self.admin)
+        st7_res = self.client.get('/stage/7')
+        self.assertEqual(st7_res.status_code, 200)
+        st7_html = st7_res.get_data(as_text=True)
+        self.assertIn('--primary-red: #f0d48a;', st7_html)
+        self.assertIn('--text-dark: #f2ead9;', st7_html)
+        self.assertNotIn('#fefaf6', st7_html)
 
 
 if __name__ == '__main__':

@@ -477,22 +477,28 @@ function initAshtamiTimezoneEngine() {
     return `GMT${sign}${h}:${m}`;
   }
 
-  // Detect native browser timezone & country
-  let detectedTz = 'Asia/Kolkata';
+  // Detect native browser device timezone & country
+  const TZ_STORAGE_KEY = 'bhairava_ashtami_user_tz_v2';
+  let detectedTz = '';
   try {
-    detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+    detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   } catch (e) {
-    detectedTz = 'Asia/Kolkata';
+    detectedTz = '';
+  }
+  if (detectedTz === 'Asia/Calcutta') detectedTz = 'Asia/Kolkata';
+  if (!detectedTz) {
+    const devOffset = getTzOffsetString('');
+    detectedTz = devOffset === 'GMT+05:30' ? 'Asia/Kolkata' : devOffset;
   }
 
-  let detectedOffset = getTzOffsetString(detectedTz);
+  let detectedOffset = getTzOffsetString(detectedTz, new Date(startIso));
   let detectedMeta = TZ_COUNTRY_MAP[detectedTz] || {
-    country: detectedTz.includes('/') ? detectedTz.split('/')[0].replace(/_/g, ' ') : 'Local',
+    country: detectedTz.includes('/') ? detectedTz.split('/')[0].replace(/_/g, ' ') : 'Device Local',
     flag: '📍',
     name: detectedTz.includes('/') ? detectedTz.split('/')[1].replace(/_/g, ' ') : detectedTz
   };
 
-  // State: load saved user preference
+  // Default to live device timezone; only apply explicit v2 manual selection
   let currentSetting = {
     mode: 'auto', // 'auto' or 'manual'
     tz: detectedTz,
@@ -502,10 +508,12 @@ function initAshtamiTimezoneEngine() {
   };
 
   try {
-    const saved = localStorage.getItem('bhairava_ashtami_user_tz');
+    // Clear legacy v1 key that may hold a stale EST/GMT-04:00 default
+    localStorage.removeItem('bhairava_ashtami_user_tz');
+    const saved = localStorage.getItem(TZ_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed && (parsed.tz || parsed.offset)) {
+      if (parsed && parsed.mode === 'manual' && (parsed.tz || parsed.offset)) {
         currentSetting = Object.assign(currentSetting, parsed);
       }
     }
@@ -585,8 +593,11 @@ function initAshtamiTimezoneEngine() {
 
   // Update all UI elements on the page
   function updateAllViews(triggerFlash = false) {
+    const refDate = new Date(startIso);
     const rangeText = getFormattedRange(currentSetting);
-    const activeOffset = currentSetting.offset || getTzOffsetString(currentSetting.tz);
+    const activeOffset = (currentSetting.tz && !currentSetting.tz.startsWith('GMT') && !currentSetting.tz.startsWith('UTC'))
+      ? getTzOffsetString(currentSetting.tz, Number.isNaN(refDate.getTime()) ? new Date() : refDate)
+      : (currentSetting.offset || getTzOffsetString(currentSetting.tz));
     const activeCountry = currentSetting.country || 'Local';
 
     // 1. Update text displays
@@ -785,6 +796,8 @@ function initAshtamiTimezoneEngine() {
   // Reset to auto-detect button
   if (autoResetBtn) {
     autoResetBtn.addEventListener('click', () => {
+      const refDate = new Date(startIso);
+      detectedOffset = getTzOffsetString(detectedTz, Number.isNaN(refDate.getTime()) ? new Date() : refDate);
       currentSetting = {
         mode: 'auto',
         tz: detectedTz,
@@ -794,6 +807,7 @@ function initAshtamiTimezoneEngine() {
       };
       try {
         localStorage.removeItem('bhairava_ashtami_user_tz');
+        localStorage.removeItem(TZ_STORAGE_KEY);
       } catch (e) {}
       updateAllViews(true);
       closeModal();
@@ -878,7 +892,7 @@ function initAshtamiTimezoneEngine() {
     modalApplyBtn.addEventListener('click', () => {
       currentSetting = Object.assign({}, stagingSetting, { mode: 'manual' });
       try {
-        localStorage.setItem('bhairava_ashtami_user_tz', JSON.stringify(currentSetting));
+        localStorage.setItem(TZ_STORAGE_KEY, JSON.stringify(currentSetting));
       } catch (e) {}
 
       updateAllViews(true);

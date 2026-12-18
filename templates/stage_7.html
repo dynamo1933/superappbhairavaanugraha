@@ -2,11 +2,28 @@
 
 {% block extra_styles %}
 <style>
-/* ===== BHAIRAVA ANUGRAHA PAGE - STAGE 7 ===== */
+/* ===== BHAIRAVA ANUGRAHA PAGE - STAGE 7 (SACRED DARK-GOLD CODEX) ===== */
+:root {
+    --primary-red: #f0d48a;
+    --accent-orange: #f59e0b;
+    --accent-gold: #d4a64a;
+    --text-dark: #f2ead9;
+    --text-muted: #c8bca6;
+    --card-bg: linear-gradient(180deg, rgba(24, 18, 28, 0.96) 0%, rgba(14, 11, 18, 0.98) 100%);
+    --border-color: rgba(212, 166, 74, 0.28);
+    --shadow-color: rgba(0, 0, 0, 0.65);
+    --border-radius: 10px;
+    --border-radius-lg: 16px;
+    --font-primary: 'Cormorant Garamond', Georgia, serif;
+    --font-mystical: 'Cormorant Garamond', Georgia, serif;
+    --font-secondary: 'EB Garamond', Georgia, serif;
+    --font-sacred: 'Tiro Devanagari Sanskrit', 'EB Garamond', Georgia, serif;
+}
 
 /* Hero Section */
 .bhairava-hero {
-    background: linear-gradient(135deg, #8b1538 0%, #b91c1c 30%, #c2410c 70%, #ea580c 100%);
+    background: linear-gradient(135deg, #2a0a14 0%, #5c1118 45%, #3b1309 100%);
+    border-bottom: 1px solid rgba(212, 166, 74, 0.35);
     padding: 2rem 1.5rem;
     position: relative;
     overflow: hidden;
@@ -191,10 +208,11 @@
 
 /* Main Content Container */
 .anugraha-main {
-    padding: 2rem 1.25rem;
+    padding: 2rem 1.25rem 4rem;
     max-width: 1000px;
     margin: 0 auto;
-    background: linear-gradient(180deg, #fefaf6 0%, #fff 100%);
+    background: transparent;
+    color: var(--text-dark);
 }
 
 @media (min-width: 768px) {
@@ -223,7 +241,7 @@
 
 /* Welcome Card - Special styling */
 .welcome-card {
-    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    background: linear-gradient(135deg, rgba(34, 24, 18, 0.96) 0%, rgba(18, 13, 20, 0.98) 100%);
     border-left: 5px solid var(--accent-orange);
     position: relative;
     overflow: hidden;
@@ -314,16 +332,16 @@
 
 /* Preparation Card */
 .preparation-card {
-    background: linear-gradient(135deg, #fff7ed 0%, #fef7ed 100%);
+    background: linear-gradient(135deg, rgba(30, 22, 20, 0.96) 0%, rgba(16, 13, 20, 0.98) 100%);
     border-left: 4px solid var(--accent-gold);
 }
 
 .video-note {
-    background: rgba(255, 215, 0, 0.1);
+    background: rgba(212, 166, 74, 0.12);
     border-radius: var(--border-radius);
     padding: 1rem 1.25rem;
     margin-bottom: 1.5rem;
-    border: 1px solid rgba(255, 215, 0, 0.3);
+    border: 1px solid rgba(212, 166, 74, 0.32);
     font-family: var(--font-secondary);
     color: var(--text-dark);
 }
@@ -388,24 +406,24 @@
 
 /* Sankalpa Box */
 .sankalpa-box {
-    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+    background: rgba(122, 21, 21, 0.22);
     border-radius: var(--border-radius);
     padding: 1.25rem;
     margin-top: 1.5rem;
-    border: 1px solid rgba(196, 30, 58, 0.2);
+    border: 1px solid rgba(212, 166, 74, 0.3);
     text-align: center;
 }
 
 .sankalpa-title {
     font-family: var(--font-primary);
-    font-size: 1.1rem;
+    font-size: 1.15rem;
     color: var(--primary-red);
     margin-bottom: 0.75rem;
 }
 
 .sankalpa-text {
     font-family: var(--font-sacred);
-    font-size: 1rem;
+    font-size: 1.05rem;
     color: var(--text-dark);
     font-style: italic;
     line-height: 1.8;
@@ -413,21 +431,21 @@
 
 .sankalpa-note {
     font-family: var(--font-secondary);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     color: var(--text-muted);
     margin-top: 0.75rem;
 }
 
 /* Day 3 Card */
 .initiation-card {
-    background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
-    border-left: 4px solid var(--primary-red);
+    background: linear-gradient(135deg, rgba(34, 16, 22, 0.96) 0%, rgba(16, 12, 18, 0.98) 100%);
+    border-left: 4px solid #dc2626;
 }
 
 .initiation-intro {
     font-family: var(--font-secondary);
     color: var(--text-dark);
-    font-size: 1.05rem;
+    font-size: 1.08rem;
     line-height: 1.8;
     margin-bottom: 1.5rem;
     text-align: center;
@@ -439,11 +457,11 @@
 
 /* Component Cards */
 .component-card {
-    background: rgba(255, 255, 255, 0.7);
+    background: rgba(12, 10, 16, 0.72);
     border-radius: var(--border-radius);
     padding: 1.25rem;
     margin-bottom: 1rem;
-    border: 1px solid rgba(196, 30, 58, 0.1);
+    border: 1px solid rgba(212, 166, 74, 0.22);
 }
 
 .component-title {
@@ -544,7 +562,7 @@
 
 /* Readiness Card */
 .readiness-card {
-    background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    background: linear-gradient(135deg, rgba(14, 30, 22, 0.96) 0%, rgba(12, 18, 16, 0.98) 100%);
     border-left: 4px solid #22c55e;
 }
 
@@ -554,8 +572,8 @@
 
 .readiness-title {
     font-family: var(--font-primary);
-    font-size: 1.15rem;
-    color: #166534;
+    font-size: 1.2rem;
+    color: #86efac;
     margin-bottom: 0.75rem;
     display: flex;
     align-items: center;
@@ -593,18 +611,18 @@
     content: '•';
     position: absolute;
     left: 0;
-    color: #22c55e;
+    color: #4ade80;
     font-size: 1.2rem;
 }
 
 .readiness-list li strong {
-    color: #166534;
+    color: #86efac;
 }
 
 .sub-title {
     font-family: var(--font-primary);
-    font-size: 1rem;
-    color: #166534;
+    font-size: 1.05rem;
+    color: #86efac;
     margin: 0.75rem 0 0.5rem 0;
     font-weight: 600;
 }
@@ -614,7 +632,8 @@
     font-style: italic;
     color: var(--text-dark);
     padding: 0.75rem;
-    background: rgba(34, 197, 94, 0.1);
+    background: rgba(34, 197, 94, 0.14);
+    border: 1px solid rgba(74, 222, 128, 0.25);
     border-radius: var(--border-radius);
     margin-top: 0.5rem;
     text-align: center;
@@ -622,8 +641,8 @@
 
 /* Final Notes Card */
 .final-notes-card {
-    background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
-    border-left: 4px solid #9333ea;
+    background: linear-gradient(135deg, rgba(28, 18, 38, 0.96) 0%, rgba(16, 12, 22, 0.98) 100%);
+    border-left: 4px solid #a855f7;
 }
 
 .notes-section {
@@ -632,8 +651,8 @@
 
 .notes-title {
     font-family: var(--font-primary);
-    font-size: 1.2rem;
-    color: #7c3aed;
+    font-size: 1.25rem;
+    color: #d8b4fe;
     margin-bottom: 0.75rem;
 }
 
@@ -655,12 +674,12 @@
     content: '•';
     position: absolute;
     left: 0;
-    color: #9333ea;
+    color: #c084fc;
     font-size: 1.2rem;
 }
 
 .notes-list li strong {
-    color: #7c3aed;
+    color: #d8b4fe;
 }
 
 /* Mantra Transmission Card */
@@ -772,7 +791,7 @@
 
 /* Dhyana Card */
 .dhyana-card {
-    background: linear-gradient(135deg, #fef7ed 0%, #fff7ed 100%);
+    background: linear-gradient(135deg, rgba(28, 20, 24, 0.96) 0%, rgba(16, 12, 18, 0.98) 100%);
     border-left: 4px solid var(--accent-orange);
     position: relative;
     overflow: hidden;
@@ -808,11 +827,11 @@
 
 /* Sanskrit Box */
 .sanskrit-box {
-    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+    background: rgba(12, 10, 16, 0.78);
     border-radius: var(--border-radius-lg);
     padding: 1.5rem;
     margin-bottom: 1.5rem;
-    border: 1px solid rgba(196, 30, 58, 0.2);
+    border: 1px solid rgba(212, 166, 74, 0.3);
     text-align: center;
 }
 
@@ -852,11 +871,11 @@
 
 /* Meaning Box */
 .meaning-box {
-    background: rgba(255, 215, 0, 0.1);
+    background: rgba(212, 166, 74, 0.1);
     border-radius: var(--border-radius);
     padding: 1.25rem;
     margin-bottom: 1.5rem;
-    border: 1px solid rgba(255, 215, 0, 0.3);
+    border: 1px solid rgba(212, 166, 74, 0.28);
 }
 
 .meaning-label {
@@ -877,10 +896,11 @@
 
 /* Visualization Box */
 .visualization-box {
-    background: rgba(196, 30, 58, 0.05);
+    background: rgba(12, 10, 16, 0.65);
     border-radius: var(--border-radius);
     padding: 1.25rem;
-    border-left: 3px solid var(--primary-red);
+    border: 1px solid rgba(212, 166, 74, 0.2);
+    border-left: 3px solid var(--accent-gold);
 }
 
 .visualization-title {
@@ -924,18 +944,19 @@
 
 /* Sankalpa Card */
 .sankalpa-card {
-    background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    background: linear-gradient(135deg, rgba(16, 30, 22, 0.96) 0%, rgba(12, 18, 16, 0.98) 100%);
     border-left: 4px solid #22c55e;
 }
 
 /* Viniyoga Card */
 .viniyoga-card {
-    background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
-    border-left: 4px solid var(--primary-red);
+    background: linear-gradient(135deg, rgba(32, 16, 22, 0.96) 0%, rgba(16, 12, 18, 0.98) 100%);
+    border-left: 4px solid #dc2626;
 }
 
 .breakdown-box {
-    background: rgba(255, 255, 255, 0.7);
+    background: rgba(12, 10, 16, 0.72);
+    border: 1px solid rgba(212, 166, 74, 0.2);
     border-radius: var(--border-radius);
     padding: 1.25rem;
     margin-top: 1.5rem;
@@ -979,8 +1000,8 @@
 
 /* Nyasa Card */
 .nyasa-card {
-    background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
-    border-left: 4px solid #9333ea;
+    background: linear-gradient(135deg, rgba(28, 18, 38, 0.96) 0%, rgba(16, 12, 22, 0.98) 100%);
+    border-left: 4px solid #a855f7;
 }
 
 .nyasa-section {
@@ -993,8 +1014,8 @@
 
 .nyasa-subtitle {
     font-family: var(--font-primary);
-    font-size: 1.15rem;
-    color: #7c3aed;
+    font-size: 1.2rem;
+    color: #d8b4fe;
     margin-bottom: 0.5rem;
     font-weight: 600;
 }
@@ -1035,12 +1056,12 @@
 }
 
 .nyasa-list li em {
-    color: #7c3aed;
+    color: #f0d48a;
     font-style: italic;
 }
 
 .nyasa-list li strong {
-    color: #9333ea;
+    color: #d8b4fe;
 }
 
 .nyasa-closing {
@@ -1159,7 +1180,7 @@
 
 /* Closing Card */
 .closing-card {
-    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    background: linear-gradient(135deg, rgba(34, 24, 18, 0.96) 0%, rgba(16, 12, 18, 0.98) 100%);
     border-left: 5px solid var(--accent-orange);
     position: relative;
     overflow: hidden;
@@ -1216,12 +1237,12 @@
 }
 
 .btn-back {
-    background: white;
+    background: rgba(22, 18, 26, 0.9);
     color: var(--primary-red);
     padding: 12px 24px;
-    border: 2px solid var(--primary-red);
+    border: 1px solid rgba(212, 166, 74, 0.45);
     border-radius: 8px;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
     transition: all 0.3s ease;
     text-decoration: none;
@@ -1231,8 +1252,9 @@
 }
 
 .btn-back:hover {
-    background: var(--primary-red);
-    color: white;
+    background: rgba(212, 166, 74, 0.18);
+    border-color: var(--primary-red);
+    color: #fff;
 }
 
 /* Yantra Card Styles */
@@ -1979,7 +2001,14 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Add active class to clicked button and corresponding content
             this.classList.add('active');
-            document.getElementById(tabId).classList.add('active');
+            const activePane = document.getElementById(tabId);
+            if (activePane) {
+                activePane.classList.add('active');
+                activePane.querySelectorAll('.content-card').forEach(c => {
+                    c.style.opacity = '1';
+                    c.style.transform = 'translateY(0)';
+                });
+            }
             
             // Scroll to top of content area
             document.querySelector('.anugraha-main').scrollIntoView({ behavior: 'smooth', block: 'start' });
