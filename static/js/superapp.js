@@ -627,16 +627,37 @@ function initAshtamiTimezoneEngine() {
   updateAllViews(false);
 
   // Background non-blocking check to /api/next-ashtami for dynamic dates
-  fetch('/api/next-ashtami')
-    .then(r => r.json())
-    .then(data => {
-      if (data && data.start_iso && data.end_iso) {
-        startIso = data.start_iso;
-        endIso = data.end_iso;
-        updateAllViews(false);
-      }
-    })
-    .catch(() => {});
+  function refreshNextAshtami() {
+    fetch('/api/next-ashtami')
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.start_iso && data.end_iso) {
+          startIso = data.start_iso;
+          endIso = data.end_iso;
+          if (banner) {
+            banner.setAttribute('data-start-iso', startIso);
+            banner.setAttribute('data-end-iso', endIso);
+            if (data.title) banner.setAttribute('data-title', data.title);
+          }
+          const pageEl = document.getElementById('ashtami-page-timing-val');
+          if (pageEl) {
+            pageEl.setAttribute('data-start-iso', startIso);
+            pageEl.setAttribute('data-end-iso', endIso);
+          }
+          updateAllViews(false);
+        }
+      })
+      .catch(() => {});
+  }
+  refreshNextAshtami();
+
+  // Auto-rollover if the current Krishna Paksha Ashtami passes while a tab stays open
+  setInterval(() => {
+    const endDate = new Date(endIso);
+    if (!Number.isNaN(endDate.getTime()) && endDate.getTime() <= Date.now()) {
+      refreshNextAshtami();
+    }
+  }, 60000);
 
   // Background check for client geo if available
   fetch('/api/geo-timezone')

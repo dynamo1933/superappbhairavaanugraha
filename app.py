@@ -6,7 +6,7 @@ import re
 import socket
 import io
 import base64
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 # Ensure UTF-8 output on Windows consoles
 if hasattr(sys.stdout, 'reconfigure'):
@@ -407,6 +407,11 @@ def inject_user():
 def inject_csrf_token():
     return dict(csrf_token=generate_csrf)
 
+
+@app.context_processor
+def inject_next_ashtami():
+    return dict(next_ashtami_data=get_next_kalashtami())
+
 @app.context_processor
 def inject_admin_notifications():
     unread_chat = 0
@@ -560,46 +565,89 @@ def get_summary_stats():
     }
 
 # ==============================================================================
-# ASHTAMI SACRED TIMINGS & API
+# ASHTAMI SACRED TIMINGS & API (LOADED FROM kalashtami_2027_2029_v1.csv)
 # ==============================================================================
-ASHTAMI_DATES = [
-    {
-        'date': '2026-10-03',
-        'start_time': '08:00',
-        'end_time': '2026-10-04 05:52',
-        'start_iso': '2026-10-03T08:00:00+05:30',
-        'end_iso': '2026-10-04T05:52:00+05:30',
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
+KALASHTAMI_CSV_PATH = os.path.join(BASE_DIR, 'data', 'kalashtami_2027_2029_v1.csv')
+
+
+def _format_ist_time_label(dt):
+    """Format a timezone-aware IST datetime like 'Dec 30, 12:37 PM' cleanly across OSes."""
+    hour = dt.strftime('%I').lstrip('0') or '12'
+    return f"{dt.strftime('%b %d')}, {hour}:{dt.strftime('%M %p')}"
+
+
+def _load_kalashtami_dates(csv_path=KALASHTAMI_CSV_PATH):
+    """Load canonical Krishna Paksha Ashtami (Kalashtami) timings in IST from CSV."""
+    entries = []
+    if not os.path.exists(csv_path):
+        return entries
+
+    with open(csv_path, 'r', encoding='utf-8-sig', newline='') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            begin_raw = (row.get('Ashtami_Begins_IST') or '').strip()
+            end_raw = (row.get('Ashtami_Ends_IST') or '').strip()
+            date_raw = (row.get('Kalashtami_Date') or '').strip()
+            if not begin_raw or not end_raw or not date_raw:
+                continue
+            start_dt = datetime.strptime(begin_raw, '%Y-%m-%d %H:%M').replace(tzinfo=IST_TZ)
+            end_dt = datetime.strptime(end_raw, '%Y-%m-%d %H:%M').replace(tzinfo=IST_TZ)
+            notes = (row.get('Notes') or '').strip()
+            title = (
+                'Kaal Bhairav Jayanti · Krishna Paksha Ashtami'
+                if 'jayanti' in notes.lower()
+                else 'Krishna Paksha Ashtami'
+            )
+            entries.append({
+                'date': date_raw,
+                'weekday': (row.get('Weekday') or '').strip(),
+                'start_time': start_dt.strftime('%H:%M'),
+                'end_time': end_dt.strftime('%Y-%m-%d %H:%M'),
+                'start_iso': start_dt.isoformat(),
+                'end_iso': end_dt.isoformat(),
+                'display_ist': f"{_format_ist_time_label(start_dt)} – {_format_ist_time_label(end_dt)} IST",
+                'title': title,
+                'notes': notes,
+                'description': notes or 'Krishna Paksha Ashtami — Sacred Gateway of Kaal Bhairava',
+            })
+    return entries
+
+
+ASHTAMI_DATES = _load_kalashtami_dates()
+
+
+def get_next_kalashtami(now_ref=None):
+    """Return the active or next upcoming Krishna Paksha Ashtami entry from the CSV dataset."""
+    if now_ref is None:
+        ref_ist = datetime.now(IST_TZ)
+    elif now_ref.tzinfo is None:
+        ref_ist = now_ref.replace(tzinfo=IST_TZ)
+    else:
+        ref_ist = now_ref.astimezone(IST_TZ)
+
+    for entry in ASHTAMI_DATES:
+        try:
+            end_dt = datetime.fromisoformat(entry['end_iso'])
+            if end_dt > ref_ist:
+                return dict(entry)
+        except Exception:
+            continue
+
+    if ASHTAMI_DATES:
+        return dict(ASHTAMI_DATES[-1])
+    return {
+        'date': '2026-12-30',
+        'weekday': 'Wednesday',
+        'start_time': '12:37',
+        'end_time': '2026-12-31 12:33',
+        'start_iso': '2026-12-30T12:37:00+05:30',
+        'end_iso': '2026-12-31T12:33:00+05:30',
+        'display_ist': 'Dec 30, 12:37 PM – Dec 31, 12:33 PM IST',
         'title': 'Krishna Paksha Ashtami',
-        'description': 'Krishna Paksha Ashtami — Sacred Gateway of Kaal Bhairava'
-    },
-    {
-        'date': '2026-11-02',
-        'start_time': '06:15',
-        'end_time': '2026-11-03 04:30',
-        'start_iso': '2026-11-02T06:15:00+05:30',
-        'end_iso': '2026-11-03T04:30:00+05:30',
-        'title': 'Kaal Bhairav Jayanti Ashtami Mahotsav',
-        'description': 'Kaal Bhairav Jayanti Ashtami Mahotsav'
-    },
-    {
-        'date': '2026-12-01',
-        'start_time': '21:40',
-        'end_time': '2026-12-02 19:25',
-        'start_iso': '2026-12-01T21:40:00+05:30',
-        'end_iso': '2026-12-02T19:25:00+05:30',
-        'title': 'Margashirsha Krishna Paksha Ashtami',
-        'description': 'Margashirsha Kaalashtami Pradurbhava'
-    },
-    {
-        'date': '2026-12-31',
-        'start_time': '11:20',
-        'end_time': '2027-01-01 09:10',
-        'start_iso': '2026-12-31T11:20:00+05:30',
-        'end_iso': '2027-01-01T09:10:00+05:30',
-        'title': 'Pausha Krishna Paksha Ashtami',
-        'description': 'Sheetala Bhairava Gateway'
+        'notes': '',
+        'description': 'Krishna Paksha Ashtami — Sacred Gateway of Kaal Bhairava',
     }
-]
 
 # ==============================================================================
 # CORE WEB ROUTES & PORTALS
@@ -2383,7 +2431,6 @@ def api_stats():
 
 @app.route('/api/next-ashtami')
 def next_ashtami():
-    today = datetime.now().date()
     if request.args.get('all') == 'true':
         return jsonify({
             'status': 'success',
@@ -2391,20 +2438,10 @@ def next_ashtami():
             'source_timezone': 'Asia/Kolkata',
             'source_offset': '+05:30'
         })
-    for ashtami in ASHTAMI_DATES:
-        try:
-            ashtami_date = datetime.strptime(ashtami['date'], '%Y-%m-%d').date()
-            if ashtami_date >= today:
-                res = dict(ashtami)
-                res['source_timezone'] = 'Asia/Kolkata'
-                res['source_offset'] = '+05:30'
-                return jsonify(res)
-        except Exception:
-            pass
-    fallback = dict(ASHTAMI_DATES[0] if ASHTAMI_DATES else {})
-    fallback['source_timezone'] = 'Asia/Kolkata'
-    fallback['source_offset'] = '+05:30'
-    return jsonify(fallback)
+    res = get_next_kalashtami()
+    res['source_timezone'] = 'Asia/Kolkata'
+    res['source_offset'] = '+05:30'
+    return jsonify(res)
 
 @app.route('/api/geo-timezone')
 def geo_timezone():
@@ -2428,7 +2465,7 @@ def geo_timezone():
 
 @app.route('/api/countdown')
 def countdown():
-    date_str = request.args.get('next_ashtami') or (ASHTAMI_DATES[0]['date'] if ASHTAMI_DATES else '')
+    date_str = request.args.get('next_ashtami') or get_next_kalashtami().get('date', '')
     return jsonify({'date': date_str, 'status': 'active'})
 
 @app.route('/health')

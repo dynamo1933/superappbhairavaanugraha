@@ -652,6 +652,64 @@ class TestSadhanaFlowFixes(unittest.TestCase):
         self.assertEqual(ok_add.status_code, 200, ok_add.get_data(as_text=True))
         self.assertTrue(ok_add.get_json()['success'])
 
+    def test_11_kalashtami_csv_ticker_and_api(self):
+        """Kalashtami CSV drives SSR ticker, /ashtami highlight, and /api/next-ashtami rollover."""
+        from app import ASHTAMI_DATES, IST_TZ, get_next_kalashtami
+
+        self.assertEqual(len(ASHTAMI_DATES), 38)
+        self.assertEqual(ASHTAMI_DATES[0]['date'], '2026-12-30')
+        self.assertEqual(ASHTAMI_DATES[-1]['date'], '2029-12-28')
+
+        # 1. Upcoming before start
+        nxt1 = get_next_kalashtami(datetime(2026, 12, 18, 11, 22, tzinfo=IST_TZ))
+        self.assertEqual(nxt1['date'], '2026-12-30')
+        self.assertEqual(nxt1['start_iso'], '2026-12-30T12:37:00+05:30')
+        self.assertEqual(nxt1['end_iso'], '2026-12-31T12:33:00+05:30')
+        self.assertEqual(nxt1['display_ist'], 'Dec 30, 12:37 PM – Dec 31, 12:33 PM IST')
+
+        # 2. Still active while before Ashtami_Ends_IST on Dec 31 morning
+        nxt_during = get_next_kalashtami(datetime(2026, 12, 31, 9, 0, tzinfo=IST_TZ))
+        self.assertEqual(nxt_during['date'], '2026-12-30')
+
+        # 3. Automatically rolls over right after Ashtami_Ends_IST passes
+        nxt_after = get_next_kalashtami(datetime(2026, 12, 31, 12, 34, tzinfo=IST_TZ))
+        self.assertEqual(nxt_after['date'], '2027-01-29')
+        self.assertEqual(nxt_after['display_ist'], 'Jan 29, 4:03 AM – Jan 30, 4:59 AM IST')
+
+        # 4. API endpoints serve CSV dataset
+        api_res = self.client.get('/api/next-ashtami')
+        self.assertEqual(api_res.status_code, 200)
+        api_json = api_res.get_json()
+        expected_live = get_next_kalashtami()
+        self.assertEqual(api_json['date'], expected_live['date'])
+        self.assertEqual(api_json['start_iso'], expected_live['start_iso'])
+        self.assertEqual(api_json['end_iso'], expected_live['end_iso'])
+
+        all_res = self.client.get('/api/next-ashtami?all=true')
+        self.assertEqual(all_res.status_code, 200)
+        self.assertEqual(len(all_res.get_json()['ashtamis']), 38)
+
+        # 5. SSR ticker across pages uses live CSV entry (not stale 2026-10-03)
+        for path in ('/', '/ashtami', '/jnana-samvada'):
+            html = self.client.get(path).get_data(as_text=True)
+            self.assertIn(expected_live['start_iso'], html, f'{path} missing live start_iso')
+            self.assertIn(expected_live['end_iso'], html, f'{path} missing live end_iso')
+            self.assertIn(expected_live['display_ist'], html, f'{path} missing live display_ist')
+            self.assertNotIn('2026-10-03T08:00:00+05:30', html)
+
+        # Profile dropdowns must not include Mandala Sadhana Vow link
+        from flask import g
+        g.pop('_login_user', None)
+        g.pop('csrf_token', None)
+        seeker = self._make_user(approved=True)
+        self._login_as(seeker)
+        for path in ('/sadhana-paddhati', '/jnana-samvada'):
+            page_html = self.client.get(path).get_data(as_text=True)
+            dd_match = re.search(r'<div class="user-dropdown-menu">(.*?)Sign Out</a>', page_html, re.S)
+            self.assertIsNotNone(dd_match, f'{path} missing user-dropdown-menu')
+            self.assertNotIn('Mandala Sādhana Vow', dd_match.group(1))
+            self.assertNotIn('/mandala-sadhana', dd_match.group(1))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

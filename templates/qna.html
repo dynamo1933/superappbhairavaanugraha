@@ -109,7 +109,6 @@
             </div>
             <a href="/auth/profile"><i class="fas fa-id-badge"></i> Spiritual Profile</a>
             <a href="/sadhana-paddhati"><i class="fas fa-route"></i> My Sādhana Path</a>
-            <a href="/mandala-sadhana"><i class="fas fa-scroll"></i> Mandala Sādhana Vow</a>
             <a href="/chat" style="display: flex; justify-content: space-between; align-items: center;">
               <span><i class="fas fa-comments" style="color: var(--gold-3, #f0d48a);"></i> Spiritual Guidance Chat</span>
               {% if unread_user_chat_count and unread_user_chat_count > 0 %}
@@ -161,10 +160,10 @@
   </header>
 
   <!-- ==================== ASHTAMI ALERT RIBBON ==================== -->
-  <div class="ashtami-banner" data-start-iso="2026-10-03T08:00:00+05:30" data-end-iso="2026-10-04T05:52:00+05:30" data-title="Krishna Paksha Ashtami">
+  <div class="ashtami-banner" data-start-iso="{{ next_ashtami_data.start_iso }}" data-end-iso="{{ next_ashtami_data.end_iso }}" data-title="{{ next_ashtami_data.title }}">
     <div class="ashtami-inner">
       <span class="pulse-dot" title="Live Sacred Tithi Gateway"></span>
-      <span class="ashtami-text">Next Krishna Paksha Ashtami: <strong class="ashtami-timing-val" id="ashtami-timing-val">Oct 03, 8:00 AM – Oct 04, 5:52 AM IST</strong></span>
+      <span class="ashtami-text">Next Krishna Paksha Ashtami: <strong class="ashtami-timing-val" id="ashtami-timing-val">{{ next_ashtami_data.display_ist }}</strong></span>
       
       <!-- GMT Badge & Change Button -->
       <button type="button" class="ashtami-gmt-btn" id="ashtami-gmt-btn" aria-haspopup="dialog" aria-expanded="false" title="Change GMT / Timezone (Auto-detected from country)">
